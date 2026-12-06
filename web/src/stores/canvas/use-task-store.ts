@@ -423,9 +423,7 @@ export const useTaskStore = create<TaskStoreState>()(
                         ...record,
                         enqueueSeq: record.enqueueSeq ?? nextEnqueueSeq++,
                         hostUrl: normalizedHost || record.hostUrl,
-                        payload: isSettled
-                            ? stripHeavyInlineDataFromPayload(record.payload)
-                            : stripHeavyInlineDataFromPayload(record.payload),
+                        payload: isSettled ? stripHeavyInlineDataFromPayload(record.payload) : record.payload,
                         snapshot: {
                             ...initialSnapshot,
                             jobId: record.taskId,

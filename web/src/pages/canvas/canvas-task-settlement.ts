@@ -2,6 +2,7 @@ import { nanoid } from "nanoid";
 import i18n from "@/i18n";
 import { CANVAS_NODE_MAX_BOUND, fitNodeSize, isAspectRatioClose } from "@/lib/canvas/canvas-node-size";
 import { audioMetadata, imageMetadata, videoMetadata } from "@/lib/canvas/canvas-node-factory";
+import { isInterruptedGenerationError } from "@/lib/canvas/canvas-generation-helpers";
 import { failCanvasGeneration, settleCanvasGeneration } from "@/lib/canvas/canvas-generation-settlement";
 import { getNodeDefinition } from "@/lib/canvas/node-registry";
 import type { NodeGenerationContext } from "@/components/canvas/canvas-node-generation";
@@ -374,7 +375,11 @@ export function applySettledTaskToNodes(
     if (snapshot.phase === "error" || snapshot.phase === "lost") {
         const errorMessage = snapshot.error || i18n.t("canvas.projectPage.generationFailed");
         const hasRemote = Boolean(record.remoteJobId || snapshot.remoteJobId);
-        const category = snapshot.phase === "lost" ? "lost" : hasRemote ? "network" : "execution_failed";
+        const isNetworkInterruption =
+            Boolean(snapshot.networkRetry) ||
+            isInterruptedGenerationError(errorMessage) ||
+            errorMessage.includes("无法连接");
+        const category = snapshot.phase === "lost" ? "lost" : isNetworkInterruption ? "network" : "execution_failed";
         const err = new TaskExecutionError(errorMessage, category, {
             jobId: hasRemote ? record.taskId : undefined,
         });

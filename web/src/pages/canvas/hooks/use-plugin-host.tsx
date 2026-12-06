@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 
-import { requestEdit, requestGeneration, requestImageQuestion, type AiTextMessage } from "@/services/api/image";
-import { requestVideoGeneration, storeGeneratedVideo } from "@/services/api/video";
+import { nanoid } from "nanoid";
+
+import { taskEngine } from "@/services/api/task";
 import { decodeChannelModel, selectableModelsByCapability, type AiConfig, type ModelCapability } from "@/stores/use-config-store";
-import { buildGenerationConfig } from "@/lib/canvas/canvas-generation-helpers";
+import { buildGenerationConfig, resolveImageGenerationSize } from "@/lib/canvas/canvas-generation-helpers";
 import { buildNodeContext } from "@/lib/canvas/plugin-node-context";
 import { getNodeDefinition } from "@/lib/canvas/node-registry";
 import { ensurePluginsLoaded } from "@/lib/canvas/plugin-loader";
@@ -50,11 +51,33 @@ export function usePluginHost(params: PluginHostParams) {
         };
         return {
             generateImage: async (prompt, options) => {
-                const config = { ...buildGenerationConfig(effectiveConfig, undefined, "image"), count: String(options?.count || 1), ...(options?.model ? { model: options.model } : {}), ...(options?.size ? { size: options.size } : {}) };
+                const count = Math.max(1, Number(options?.count || 1) || 1);
+                const config = { ...buildGenerationConfig(effectiveConfig, undefined, "image"), count: "1", ...(options?.model ? { model: options.model } : {}), ...(options?.size ? { size: options.size } : {}) };
                 ensureReady(config);
-                const references = toReferences(options?.references);
-                const items = references.length ? await requestEdit(config, prompt, references, undefined, { signal: options?.signal }) : await requestGeneration(config, prompt, { signal: options?.signal });
-                return { images: items.map((item) => item.dataUrl) };
+                const references = toReferences(options?.references).map((ref) => ({
+                    id: ref.id,
+                    type: "image" as const,
+                    dataUrl: ref.dataUrl,
+                    name: ref.name,
+                }));
+                const images: string[] = [];
+                for (let i = 0; i < count; i += 1) {
+                    const snapshot = await taskEngine.submitNodeTask({
+                        nodeId: `plugin-${nanoid()}`,
+                        config,
+                        prompt,
+                        mode: "image",
+                        size: options?.size ? resolveImageGenerationSize(options.size, config.quality) : undefined,
+                        references,
+                        options: { signal: options?.signal },
+                        metadata: { nodeType: "image", modelName: config.model },
+                    });
+                    const artifact = snapshot.artifacts?.find((a) => a.type === "image") || snapshot.artifacts?.[0];
+                    if (artifact && "url" in artifact && artifact.url) {
+                        images.push(artifact.url);
+                    }
+                }
+                return { images };
             },
             generateVideo: async (prompt, options) => {
                 const config = {
@@ -64,14 +87,48 @@ export function usePluginHost(params: PluginHostParams) {
                     ...(options?.seconds ? { videoSeconds: options.seconds } : {}),
                 };
                 ensureReady(config);
-                const file = await storeGeneratedVideo(await requestVideoGeneration(config, prompt, toReferences(options?.references), { signal: options?.signal }));
-                return { url: file.url, mimeType: file.mimeType, width: file.width, height: file.height, durationMs: file.durationMs };
+                const references = toReferences(options?.references).map((ref) => ({
+                    id: ref.id,
+                    type: "image" as const,
+                    dataUrl: ref.dataUrl,
+                    name: ref.name,
+                }));
+                const snapshot = await taskEngine.submitNodeTask({
+                    nodeId: `plugin-${nanoid()}`,
+                    config,
+                    prompt,
+                    mode: "video",
+                    duration: options?.seconds ? Number(options.seconds) : undefined,
+                    references,
+                    options: { signal: options?.signal },
+                    metadata: { nodeType: "video", modelName: config.model },
+                });
+                const artifact = snapshot.artifacts?.find((a) => a.type === "video") || snapshot.artifacts?.[0];
+                if (!artifact || !("url" in artifact) || !artifact.url) {
+                    throw new Error(snapshot.error || t("canvas.projectPage.generationFailed"));
+                }
+                return {
+                    url: artifact.url,
+                    mimeType: "video/mp4",
+                    width: artifact.width || 0,
+                    height: artifact.height || 0,
+                };
             },
             generateText: async (prompt, options) => {
                 const config = { ...buildGenerationConfig(effectiveConfig, undefined, "text"), ...(options?.model ? { model: options.model } : {}) };
                 ensureReady(config);
-                const messages: AiTextMessage[] = [...(options?.system ? [{ role: "system" as const, content: options.system }] : []), { role: "user" as const, content: prompt }];
-                const text = await requestImageQuestion(config, messages, (delta) => options?.onDelta?.(delta), { signal: options?.signal });
+                const fullPrompt = options?.system ? `${options.system}\n\n${prompt}` : prompt;
+                const snapshot = await taskEngine.submitNodeTask({
+                    nodeId: `plugin-${nanoid()}`,
+                    config,
+                    prompt: fullPrompt,
+                    mode: "text",
+                    options: { signal: options?.signal },
+                    metadata: { nodeType: "text", modelName: config.model },
+                });
+                const artifact = snapshot.artifacts?.find((a) => a.type === "text");
+                const text = artifact && artifact.type === "text" ? artifact.text : "";
+                if (text) options?.onDelta?.(text);
                 return { text };
             },
             // List configured models for a capability; labels use the model name without the channel prefix.

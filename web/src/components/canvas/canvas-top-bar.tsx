@@ -68,7 +68,7 @@ export function CanvasTopBar({
     onLocateTask?: (record: TaskItemRecord) => void;
     currentProjectId?: string;
     onRetryTask?: (record: TaskItemRecord) => void;
-    onCancelTask?: (nodeId: string) => void;
+    onCancelTask?: (nodeId: string, taskId?: string) => void;
     onCancelAll?: () => void;
 }) {
     const colorTheme = useThemeStore((state) => state.theme);

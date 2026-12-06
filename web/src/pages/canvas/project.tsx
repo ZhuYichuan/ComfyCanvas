@@ -4604,29 +4604,29 @@ function InfiniteCanvasPage() {
         void taskEngine.cancelAllTasks(resolveModelChannel(effectiveConfig));
     }, [effectiveConfig]);
 
-    const handleRetryFromTaskCenter = useCallback((record: TaskItemRecord) => {
+    const handleRetryFromTaskCenter = useCallback(async (record: TaskItemRecord) => {
         if (record.payload) {
             try {
-                const nextRec = taskEngine.retryTask(record.taskId);
-                if (nextRec && (!nextRec.projectId || nextRec.projectId === projectId)) {
+                const res = await taskEngine.retryTask(record.taskId);
+                if (res && "taskId" in res && (!res.projectId || res.projectId === projectId)) {
                     setNodes((prev) =>
                         prev.map((n) => {
-                            if (n.id !== nextRec.nodeId) return n;
+                            if (n.id !== res.nodeId) return n;
                             return {
                                 ...n,
                                 metadata: {
                                     ...n.metadata,
                                     status: NODE_STATUS_LOADING,
                                     errorDetails: undefined,
-                                    jobId: n.metadata?.images?.length ? n.metadata.jobId : nextRec.taskId,
+                                    jobId: n.metadata?.images?.length ? n.metadata.jobId : res.taskId,
                                     images: n.metadata?.images?.map((img) =>
-                                        img.id === nextRec.slotId
-                                            ? { ...img, status: NODE_STATUS_LOADING, errorDetails: undefined, jobId: nextRec.taskId }
+                                        img.id === res.slotId
+                                            ? { ...img, status: NODE_STATUS_LOADING, errorDetails: undefined, jobId: res.taskId }
                                             : img,
                                     ),
                                     texts: n.metadata?.texts?.map((txt) =>
-                                        txt.id === nextRec.slotId
-                                            ? { ...txt, status: NODE_STATUS_LOADING, errorDetails: undefined, jobId: nextRec.taskId }
+                                        txt.id === res.slotId
+                                            ? { ...txt, status: NODE_STATUS_LOADING, errorDetails: undefined, jobId: res.taskId }
                                             : txt,
                                     ),
                                 },
@@ -4641,6 +4641,17 @@ function InfiniteCanvasPage() {
         }
         void handleGenerateNode(record.nodeId, (record.nodeType as CanvasNodeGenerationMode) || "image", "", "repeat");
     }, [handleGenerateNode, message, projectId, t]);
+
+    const handleCancelTaskFromCenter = useCallback(
+        (nodeId: string, taskId?: string) => {
+            if (taskId) {
+                void taskEngine.cancelTask(taskId, resolveModelChannel(effectiveConfig));
+                return;
+            }
+            stopGenerationByRunningId(nodeId);
+        },
+        [effectiveConfig, stopGenerationByRunningId],
+    );
 
     const handleLocateTaskFromCenter = useCallback(
         (record: TaskItemRecord) => {
@@ -4694,7 +4705,7 @@ function InfiniteCanvasPage() {
                     onLocateNode={focusNode}
                     onLocateTask={handleLocateTaskFromCenter}
                     onRetryTask={handleRetryFromTaskCenter}
-                    onCancelTask={stopGenerationByRunningId}
+                    onCancelTask={handleCancelTaskFromCenter}
                     onCancelAll={handleCancelAllFromTaskCenter}
                 />
 

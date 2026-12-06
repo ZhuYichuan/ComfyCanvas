@@ -38,7 +38,7 @@ export interface CanvasTaskCenterProps {
     onLocateNode?: (nodeId: string) => void;
     onLocateTask?: (record: TaskItemRecord) => void;
     onRetryTask?: (record: TaskItemRecord) => void;
-    onCancelTask?: (nodeId: string) => void;
+    onCancelTask?: (nodeId: string, taskId?: string) => void;
     onCancelAll?: () => void;
 }
 
@@ -176,7 +176,7 @@ export function CanvasTaskCenter({
             if (item.snapshot.phase === "queued") {
                 await taskEngine.cancelTask(item.taskId);
             } else if (onCancelTask) {
-                onCancelTask(item.nodeId);
+                onCancelTask(item.nodeId, item.taskId);
             } else {
                 await taskEngine.cancelTask(item.taskId, effectiveChannel);
             }
@@ -504,11 +504,7 @@ export function CanvasTaskCenter({
                             className="flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-[11px]"
                             style={{
                                 borderColor: host.paused ? "rgba(245, 158, 11, 0.45)" : theme.node.stroke,
-                                background: host.paused
-                                    ? "rgba(245, 158, 11, 0.08)"
-                                    : theme.mode === "dark"
-                                      ? "rgba(255,255,255,0.02)"
-                                      : "rgba(0,0,0,0.015)",
+                                background: host.paused ? "rgba(245, 158, 11, 0.08)" : "transparent",
                             }}
                         >
                             <div className="flex min-w-0 items-center gap-1.5">

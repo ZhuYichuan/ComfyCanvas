@@ -544,8 +544,9 @@ export class TaskEngine {
             // 网络断连 / 主机不可达：保护队列后续任务，暂停该 Compute Host
             if (taskErr.category === "network") {
                 if (!remoteJobId) {
-                    // 还没发到 ComfyUI：退回 queued 队首，保留原始 createdAt
+                    // 还没发到 ComfyUI：同步最新主机键后退回 queued 队首，保留原始 createdAt
                     useTaskStore.getState().updateTaskRecord(taskId, {
+                        hostUrl: effectiveHostUrl,
                         startedAt: undefined,
                         snapshot: {
                             jobId: taskId,
@@ -572,6 +573,9 @@ export class TaskEngine {
                     );
                 }
                 useTaskStore.getState().setHostPaused(effectiveHostUrl, true, "network", taskErr.message);
+                if (hostUrl && hostUrl !== effectiveHostUrl) {
+                    useTaskStore.getState().setHostPaused(hostUrl, true, "network", taskErr.message);
+                }
                 return;
             }
 

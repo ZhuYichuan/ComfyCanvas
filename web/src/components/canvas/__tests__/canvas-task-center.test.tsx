@@ -162,7 +162,7 @@ describe("CanvasTaskCenter", () => {
             cancelBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
         });
 
-        expect(onCancelTask).toHaveBeenCalledWith("node-cancel-99");
+        expect(onCancelTask).toHaveBeenCalledWith("node-cancel-99", "job-cancel-test");
     });
 
     it("renders idle text '任务' (never '任务 (8)') when only error/completed tasks exist", async () => {

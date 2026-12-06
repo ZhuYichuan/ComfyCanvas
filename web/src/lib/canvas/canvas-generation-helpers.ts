@@ -359,7 +359,7 @@ export function formatNodeLoadingText(meta?: { phase?: string; queuePosition?: n
         return `排队中 (第 ${meta.queuePosition} 位)`;
     }
     if (meta?.phase === "pending") {
-        return "等待算力...";
+        return i18n.t("canvas.taskCenter.taskPending", "等待算力...");
     }
     return i18n.t("canvas.node.generating");
 }
