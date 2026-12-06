@@ -10,8 +10,11 @@ import {
 
 export const TASK_HISTORY_LIMIT = 100;
 
+let nextEnqueueSeq = 1;
+
 export interface TaskItemRecord {
     taskId: string;
+    enqueueSeq?: number;
     remoteJobId?: string;
     nodeId: string;
     slotId?: string;
@@ -95,7 +98,12 @@ function recomputeQueuedPositions(
     let nextRecords = taskRecords;
     let nextActive = activeTasks;
     for (const list of byHost.values()) {
-        list.sort((a, b) => a.createdAt - b.createdAt || a.taskId.localeCompare(b.taskId));
+        list.sort(
+            (a, b) =>
+                a.createdAt - b.createdAt ||
+                (a.enqueueSeq ?? 0) - (b.enqueueSeq ?? 0) ||
+                a.taskId.localeCompare(b.taskId),
+        );
         list.forEach((rec, idx) => {
             const pos = idx + 1;
             if (rec.snapshot.queuePosition !== pos) {
@@ -247,7 +255,11 @@ function computeQueueLists(taskRecords: Record<string, TaskItemRecord>): TaskQue
         if (pa !== pb) return pa - pb;
         // running/pending: newest first; queued: FIFO (earliest createdAt first)
         if (a.snapshot.phase === "queued" && b.snapshot.phase === "queued") {
-            return a.createdAt - b.createdAt || a.taskId.localeCompare(b.taskId);
+            return (
+                a.createdAt - b.createdAt ||
+                (a.enqueueSeq ?? 0) - (b.enqueueSeq ?? 0) ||
+                a.taskId.localeCompare(b.taskId)
+            );
         }
         return b.createdAt - a.createdAt;
     });
@@ -409,6 +421,7 @@ export const useTaskStore = create<TaskStoreState>()(
                     const isSettled = isTerminalPhase(initialSnapshot.phase);
                     const item: TaskItemRecord = {
                         ...record,
+                        enqueueSeq: record.enqueueSeq ?? nextEnqueueSeq++,
                         hostUrl: normalizedHost || record.hostUrl,
                         payload: isSettled
                             ? stripHeavyInlineDataFromPayload(record.payload)
@@ -657,7 +670,12 @@ export const useTaskStore = create<TaskStoreState>()(
                 const queued = Object.values(get().taskRecords).filter(
                     (rec) => rec.snapshot.phase === "queued" && normalizeComputeHostUrl(rec.hostUrl) === normalized,
                 );
-                queued.sort((a, b) => a.createdAt - b.createdAt || a.taskId.localeCompare(b.taskId));
+                queued.sort(
+                    (a, b) =>
+                        a.createdAt - b.createdAt ||
+                        (a.enqueueSeq ?? 0) - (b.enqueueSeq ?? 0) ||
+                        a.taskId.localeCompare(b.taskId),
+                );
                 return queued[0];
             },
 

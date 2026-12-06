@@ -5,6 +5,15 @@ import { TaskExecutionError } from "../errors";
 import type { ComfyuiModelProfile } from "@/services/api/models/types";
 import type { ModelChannel } from "@/stores/use-config-store";
 import * as comfyApi from "../../comfyui";
+import * as imageStorage from "@/services/image-storage";
+
+vi.mock("@/services/image-storage", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("@/services/image-storage")>();
+    return {
+        ...actual,
+        imageToDataUrl: vi.fn(actual.imageToDataUrl),
+    };
+});
 
 vi.mock("../../comfyui", async (importOriginal) => {
     const actual = await importOriginal<typeof import("../../comfyui")>();
@@ -150,5 +159,47 @@ describe("ComfyuiTaskDriver.submitTask", () => {
             "http://192.168.31.188:8188",
             "test-token",
         );
+    });
+
+    it("hydrates storageKey references at dispatch time and supports checkHealth", async () => {
+        vi.mocked(comfyApi.submitJob).mockResolvedValue("job-hydrated");
+        vi.mocked(comfyApi.uploadComfyuiAsset).mockResolvedValue("hydrated.png");
+        vi.mocked(imageStorage.imageToDataUrl).mockResolvedValue("data:image/png;base64,hydratedData");
+
+        const params: TaskSubmissionParams = {
+            prompt: "hydrated ref test",
+            references: [
+                {
+                    id: "ref-storage",
+                    type: "image",
+                    storageKey: "image:local-123",
+                    name: "local.png",
+                },
+            ],
+        };
+
+        const result = await comfyuiTaskDriver.submitTask(mockProfile, params, mockChannel);
+        expect(result.jobId).toBe("job-hydrated");
+        expect(imageStorage.imageToDataUrl).toHaveBeenCalledWith({
+            storageKey: "image:local-123",
+            url: undefined,
+            dataUrl: undefined,
+        });
+        expect(comfyApi.uploadComfyuiAsset).toHaveBeenCalledWith(
+            "http://127.0.0.1:8188",
+            "",
+            "data:image/png;base64,hydratedData",
+            "local.png",
+            undefined,
+        );
+
+        const spyQueue = vi.spyOn(comfyApi, "getComfyuiQueueStats").mockResolvedValueOnce({
+            runningCount: 0,
+            pendingCount: 0,
+            totalActive: 0,
+        });
+        await expect(comfyuiTaskDriver.checkHealth?.(mockChannel)).resolves.toBe(true);
+        spyQueue.mockResolvedValueOnce(null);
+        await expect(comfyuiTaskDriver.checkHealth?.(mockChannel)).resolves.toBe(false);
     });
 });

@@ -1,11 +1,21 @@
-import type { ModelChannel } from "@/stores/use-config-store";
+import type { ModelChannel, WorkflowCategory } from "@/stores/use-config-store";
+import { imageToDataUrl } from "@/services/image-storage";
+import { resolveMediaUrl } from "@/services/file-storage";
 import {
+    applyTextBindings,
+    applyVideoBindings,
     cancelJob,
+    cleanExtractedText,
+    downloadComfyuiText,
+    extractTextFromJobResponse,
     generateRandomSeed,
+    getComfyuiQueueStats,
     pollJobRaw,
     queryComfyuiJobStatus,
     submitJob,
     uploadComfyuiAsset,
+    validateVideoToolInputs,
+    type ComfyuiWorkflowJson,
     type PollJobResult,
 } from "../../comfyui";
 import { getWorkflowForModelProfile } from "../../comfyui-default-workflows";
@@ -19,6 +29,7 @@ import type {
     TaskPhase,
     TaskPollOptions,
     TaskQueryOptions,
+    TaskResourceReference,
     TaskSnapshot,
     TaskSubmissionParams,
     TaskSubmitOptions,
@@ -38,7 +49,7 @@ export function mapComfyOutputsToArtifacts(
         if (out.text !== undefined && out.text !== null) {
             return {
                 type: "text",
-                text: out.text,
+                text: cleanExtractedText(out.text),
             };
         }
 
@@ -60,7 +71,8 @@ export function mapComfyOutputsToArtifacts(
                 url = `${normalizedBaseUrl}${out.id}`;
             } else if (out.filename) {
                 const subfolder = out.subfolder || "";
-                const itemType = out.output_type || (out.type === "video" || out.type === "audio" ? "output" : out.type) || "output";
+                const itemType =
+                    out.output_type || (out.type === "video" || out.type === "audio" ? "output" : out.type) || "output";
                 url = `${normalizedBaseUrl}/view?filename=${encodeURIComponent(out.filename)}&subfolder=${encodeURIComponent(subfolder)}&type=${encodeURIComponent(itemType)}`;
             } else {
                 url = out.id || "";
@@ -101,7 +113,8 @@ export function mapComfyErrorToTaskError(error: unknown, jobId: string): TaskExe
         return error;
     }
 
-    const name = typeof error === "object" && error !== null && "name" in error ? String((error as { name?: unknown }).name) : "";
+    const name =
+        typeof error === "object" && error !== null && "name" in error ? String((error as { name?: unknown }).name) : "";
     const msg = error instanceof Error ? error.message : typeof error === "string" ? error : "未知错误";
 
     if (name === "ComfyuiNetworkError" || name === "ComfyuiMixedContentError") {
@@ -127,7 +140,12 @@ export function mapComfyErrorToTaskError(error: unknown, jobId: string): TaskExe
     if (msg.toLowerCase().includes("timeout") || msg.includes("超时")) {
         return new TaskExecutionError(msg, "timeout", { jobId, causeError: error, isRetryable: true });
     }
-    if (msg.includes("丢失") || msg.includes("不存在") || msg.toLowerCase().includes("job lost") || msg.toLowerCase().includes("not found")) {
+    if (
+        msg.includes("丢失") ||
+        msg.includes("不存在") ||
+        msg.toLowerCase().includes("job lost") ||
+        msg.toLowerCase().includes("not found")
+    ) {
         return new TaskExecutionError(msg, "lost", { jobId, causeError: error, isRetryable: false });
     }
     if (
@@ -151,8 +169,65 @@ function resolveComfyuiChannelEndpoint(channel: ModelChannel): { baseUrl: string
     return { baseUrl, token };
 }
 
+async function hydrateReferenceSource(ref: TaskResourceReference): Promise<string> {
+    if (ref.dataUrl) return ref.dataUrl;
+    if (ref.type === "video" || ref.type === "audio") {
+        const resolved = await resolveMediaUrl(ref.storageKey, ref.url || "");
+        if (resolved) return resolved;
+    } else if (ref.storageKey || ref.url) {
+        const resolved = await imageToDataUrl({
+            storageKey: ref.storageKey,
+            url: ref.url,
+            dataUrl: ref.dataUrl,
+        });
+        if (resolved) return resolved;
+    }
+    if (ref.storageKey) {
+        throw new TaskExecutionError(`参考资源 ${ref.name || ref.storageKey} 已缺失，无法派发任务`, "execution_failed");
+    }
+    return ref.url || "";
+}
+
+function resolveChannelFallbackWorkflow(
+    channel: ModelChannel,
+    profile: WorkflowModelProfile,
+): { json: Record<string, unknown>; category?: WorkflowCategory } | undefined {
+    const cap = profile.capability;
+    if (cap === "text" && channel.comfyuiTextWorkflow) return { json: channel.comfyuiTextWorkflow.json, category: "text" };
+    if (cap === "audio" && channel.comfyuiAudioWorkflow) return { json: channel.comfyuiAudioWorkflow.json, category: "audio" };
+    if (cap === "video") {
+        if (profile.category === "frameVideo" && channel.comfyuiFrameVideoWorkflow) {
+            return { json: channel.comfyuiFrameVideoWorkflow.json, category: "frameVideo" };
+        }
+        if (profile.category === "faceRefine" && channel.comfyuiFaceRefineWorkflow) {
+            return { json: channel.comfyuiFaceRefineWorkflow.json, category: "faceRefine" };
+        }
+        if (profile.category === "depthVideo" && channel.comfyuiDepthVideoWorkflow) {
+            return { json: channel.comfyuiDepthVideoWorkflow.json, category: "depthVideo" };
+        }
+        if (channel.comfyuiVideoWorkflow) return { json: channel.comfyuiVideoWorkflow.json, category: "omniVideo" };
+    }
+    if (cap === "image") {
+        if (profile.category === "inpaint" && channel.comfyuiInpaintWorkflow) {
+            return { json: channel.comfyuiInpaintWorkflow.json, category: "inpaint" };
+        }
+        if (profile.category === "i2i" && channel.comfyuiI2iWorkflow) {
+            return { json: channel.comfyuiI2iWorkflow.json, category: "i2i" };
+        }
+        if (channel.comfyuiT2iWorkflow) return { json: channel.comfyuiT2iWorkflow.json, category: "t2i" };
+    }
+    return undefined;
+}
+
 export class ComfyuiTaskDriver implements TaskLifecycleDriver {
     readonly protocol = "comfyui";
+
+    async checkHealth(channel: ModelChannel): Promise<boolean> {
+        const { baseUrl, token } = resolveComfyuiChannelEndpoint(channel);
+        if (!baseUrl) return false;
+        const stats = await getComfyuiQueueStats(baseUrl, token);
+        return stats !== null;
+    }
 
     async submitTask(
         profile: WorkflowModelProfile,
@@ -167,19 +242,47 @@ export class ComfyuiTaskDriver implements TaskLifecycleDriver {
         }
 
         if (profile.protocol !== "comfyui") {
-            throw new TaskExecutionError(`不支持的协议类型: ${(profile as { protocol?: string }).protocol}`, "execution_failed");
+            throw new TaskExecutionError(
+                `不支持的协议类型: ${(profile as { protocol?: string }).protocol}`,
+                "execution_failed",
+            );
         }
 
         try {
-            // 1. 获取工作流定义：优先从当前渠道的自定模型列表获取，其次回退至系统内置工作流
+            // 1. 获取工作流定义：优先按自定义 workflowId 查找，其次渠道模型，再次系统内置与渠道回退
+            const requestedWorkflowId =
+                typeof params.customParams?.workflowId === "string" ? params.customParams.workflowId : undefined;
+            const workflowFromChannelList = requestedWorkflowId
+                ? channel?.workflows?.find((w) => w.id === requestedWorkflowId)
+                : undefined;
             const channelModel = channel?.models?.find((m) => m.name === profile.name || m.name === profile.id);
-            const workflowItem = channelModel?.comfyuiWorkflow || getWorkflowForModelProfile(profile.id);
+            const workflowItem =
+                workflowFromChannelList ||
+                channelModel?.comfyuiWorkflow ||
+                getWorkflowForModelProfile(profile.id) ||
+                resolveChannelFallbackWorkflow(channel, profile);
+
             if (!workflowItem?.json) {
-                throw new TaskExecutionError(`未找到模型 ${profile.name || profile.id} 对应的 ComfyUI 工作流`, "execution_failed");
+                throw new TaskExecutionError(
+                    `未找到模型 ${profile.name || profile.id} 对应的 ComfyUI 工作流`,
+                    "execution_failed",
+                );
             }
 
-            // 2. 预处理并上传参考资源
+            // 2. 预处理、从本地存储水合并上传参考资源
             const references = params.references || [];
+            if (profile.category === "faceRefine" || profile.category === "depthVideo") {
+                const imgRefs = references.filter((r) => r.type === "image");
+                const vidRefs = references.filter((r) => r.type === "video");
+                const audRefs = references.filter((r) => r.type === "audio");
+                validateVideoToolInputs(profile.category, {
+                    prompt: params.prompt,
+                    referenceImages: imgRefs as any,
+                    referenceVideos: vidRefs as any,
+                    referenceAudios: audRefs as any,
+                });
+            }
+
             let assetIds: string[] | undefined;
             let videoAssetIds: string[] | undefined;
             let audioAssetIds: string[] | undefined;
@@ -190,7 +293,7 @@ export class ComfyuiTaskDriver implements TaskLifecycleDriver {
             if (references.length > 0) {
                 const uploadedResults = await Promise.all(
                     references.map(async (ref, idx) => {
-                        const source = ref.dataUrl || ref.url;
+                        const source = await hydrateReferenceSource(ref);
                         if (!source) return { ref, assetId: "" };
                         const ext = ref.type === "video" ? "mp4" : ref.type === "audio" ? "mp3" : "png";
                         const filename = ref.name || `ref_${ref.type}_${idx + 1}.${ext}`;
@@ -231,32 +334,60 @@ export class ComfyuiTaskDriver implements TaskLifecycleDriver {
             const width = params.size?.width;
             const height = params.size?.height;
 
-            // 5. 调用模型专属工作流插槽绑定
-            const boundWorkflow = dispatchComfyuiModelWorkflow(profile, workflowItem.json as Record<string, unknown>, {
-                prompt: params.prompt,
-                width,
-                height,
-                seed,
-                count: params.count,
-                duration: params.duration,
-                step: typeof params.customParams?.steps === "number" ? params.customParams.steps : profile.steps,
-                assetIds,
-                videoAssetIds,
-                audioAssetIds,
-                maskAssetId,
-                firstFrameAssetId,
-                lastFrameAssetId,
-            });
+            // 5. 按能力/工作流类型注入参数槽位
+            let boundWorkflow: Record<string, unknown>;
+            if (profile.capability === "text") {
+                boundWorkflow = applyTextBindings(workflowItem.json as ComfyuiWorkflowJson, {
+                    prompt: params.prompt,
+                    assetId: assetIds?.[0],
+                    seed,
+                    maxLength:
+                        typeof params.customParams?.maxLength === "number" ? params.customParams.maxLength : undefined,
+                    thinking:
+                        typeof params.customParams?.thinking === "boolean" ? params.customParams.thinking : undefined,
+                });
+            } else if (workflowFromChannelList && (profile.category === "faceRefine" || profile.category === "depthVideo")) {
+                boundWorkflow = applyVideoBindings(workflowItem.json as ComfyuiWorkflowJson, {
+                    prompt: params.prompt,
+                    assetIds,
+                    videoAssetIds,
+                    audioAssetIds,
+                    firstFrameAssetId,
+                    lastFrameAssetId,
+                    videoMode: "omni",
+                    seed,
+                    width,
+                    height,
+                    duration: params.duration,
+                });
+            } else {
+                boundWorkflow = dispatchComfyuiModelWorkflow(profile, workflowItem.json as Record<string, unknown>, {
+                    prompt: params.prompt,
+                    width,
+                    height,
+                    seed,
+                    count: params.count,
+                    duration: params.duration,
+                    step: typeof params.customParams?.steps === "number" ? params.customParams.steps : profile.steps,
+                    assetIds,
+                    videoAssetIds,
+                    audioAssetIds,
+                    maskAssetId,
+                    firstFrameAssetId,
+                    lastFrameAssetId,
+                });
+            }
 
             // 6. 提交至 ComfyUI /prompt
             if (options?.signal?.aborted) {
                 throw new TaskExecutionError("任务已被中断取消", "cancelled");
             }
 
-            const jobId = await submitJob(boundWorkflow as any, baseUrl, token);
+            const jobId = await submitJob(boundWorkflow as ComfyuiWorkflowJson, baseUrl, token);
 
             const initialSnapshot: TaskSnapshot = {
                 jobId,
+                remoteJobId: jobId,
                 phase: "pending",
                 queuePosition: 1,
             };
@@ -312,6 +443,7 @@ export class ComfyuiTaskDriver implements TaskLifecycleDriver {
 
             return {
                 jobId,
+                remoteJobId: jobId,
                 phase,
                 queuePosition: result.queuePosition,
                 error,
@@ -342,6 +474,7 @@ export class ComfyuiTaskDriver implements TaskLifecycleDriver {
                 };
                 options.onProgress({
                     jobId,
+                    remoteJobId: jobId,
                     phase: "running",
                     networkRetry: retryInfo,
                     raw: detail,
@@ -353,6 +486,7 @@ export class ComfyuiTaskDriver implements TaskLifecycleDriver {
                 const queuePosition = typeof detail?.queuePosition === "number" ? detail.queuePosition : undefined;
                 options.onProgress({
                     jobId,
+                    remoteJobId: jobId,
                     phase: "pending",
                     queuePosition,
                     raw: detail,
@@ -361,11 +495,12 @@ export class ComfyuiTaskDriver implements TaskLifecycleDriver {
             }
 
             if (status === "running") {
-                const runningSnapshot: TaskSnapshot = { jobId, phase: "running", raw: detail };
+                const runningSnapshot: TaskSnapshot = { jobId, remoteJobId: jobId, phase: "running", raw: detail };
                 if (typeof detail?.progressPct === "number") {
                     runningSnapshot.progressPct = detail.progressPct;
                 }
-                const classType = typeof detail?.progressNodeClassType === "string" ? detail.progressNodeClassType : undefined;
+                const classType =
+                    typeof detail?.progressNodeClassType === "string" ? detail.progressNodeClassType : undefined;
                 if (classType) {
                     runningSnapshot.progressNode = {
                         classType,
@@ -379,6 +514,7 @@ export class ComfyuiTaskDriver implements TaskLifecycleDriver {
 
             options.onProgress({
                 jobId,
+                remoteJobId: jobId,
                 phase: "running",
                 raw: detail,
             });
@@ -406,10 +542,37 @@ export class ComfyuiTaskDriver implements TaskLifecycleDriver {
                 throw new TaskExecutionError("任务轮询未返回结果", "execution_failed", { jobId });
             }
 
-            const artifacts = mapComfyOutputsToArtifacts(res.outputs, baseUrl);
+            let artifacts = mapComfyOutputsToArtifacts(res.outputs, baseUrl);
+            if (!artifacts.some((a) => a.type === "text") && res.job) {
+                const fallbackText = extractTextFromJobResponse(res.job);
+                if (fallbackText) {
+                    artifacts = [{ type: "text", text: fallbackText }, ...artifacts];
+                } else {
+                    const txtOut = res.outputs?.find(
+                        (o) =>
+                            o.type === "text" ||
+                            o.filename?.endsWith(".txt") ||
+                            o.filename?.endsWith(".md") ||
+                            o.filename?.endsWith(".json"),
+                    );
+                    if (txtOut) {
+                        const target = txtOut.url || txtOut.id || txtOut.filename;
+                        if (target) {
+                            try {
+                                const rawTxt = await downloadComfyuiText(target, baseUrl, token);
+                                const cleaned = cleanExtractedText(rawTxt);
+                                if (cleaned) artifacts = [{ type: "text", text: cleaned }];
+                            } catch {
+                                // ignore text fallback errors for non-text jobs
+                            }
+                        }
+                    }
+                }
+            }
 
             return {
                 jobId,
+                remoteJobId: jobId,
                 phase: "success",
                 artifacts,
                 raw: res.job,

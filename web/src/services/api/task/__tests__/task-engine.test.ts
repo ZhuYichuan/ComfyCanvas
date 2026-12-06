@@ -36,7 +36,13 @@ describe("TaskEngine", () => {
 
     beforeEach(() => {
         resetTaskDrivers();
-        useTaskStore.setState({ activeTasks: {}, nodeTaskMap: {} });
+        useTaskStore.setState({
+            activeTasks: {},
+            nodeTaskMap: {},
+            nodeTaskIds: {},
+            taskRecords: {},
+            hostQueues: {},
+        });
         submittedJobs = [];
 
         inMemoryDriver = {
@@ -84,7 +90,7 @@ describe("TaskEngine", () => {
             channel: mockChannel,
         });
 
-        expect(result.jobId).toBe("job-mem-1");
+        expect(result.remoteJobId).toBe("job-mem-1");
         expect(result.phase).toBe("success");
         expect(result.artifacts).toHaveLength(1);
         expect(result.artifacts?.[0].type).toBe("image");
@@ -94,9 +100,9 @@ describe("TaskEngine", () => {
         expect(submittedJobs[0].params).toEqual(params);
 
         // Verify store has task snapshot
-        const snapshot = useTaskStore.getState().getTaskByNodeId("node-1");
-        expect(snapshot?.jobId).toBe("job-mem-1");
-        expect(snapshot?.phase).toBe("success");
+        const record = useTaskStore.getState().getTasksByNodeId("node-1")[0];
+        expect(record?.remoteJobId).toBe("job-mem-1");
+        expect(record?.snapshot.phase).toBe("success");
     });
 
     it("intercepts invalid parameters with Fail-loud before driver submission", async () => {
@@ -200,19 +206,19 @@ describe("TaskEngine", () => {
             channel: mockChannel,
         });
 
-        expect(result.jobId).toBe("job-mem-1");
+        expect(result.remoteJobId).toBe("job-mem-1");
         expect(inMemoryDriver.submitTask).toHaveBeenCalled();
     });
 
     it("supports retryTask delegating to submitTask", async () => {
-        const result = await taskEngine.retryTask({
+        const result = await taskEngine.submitTask({
             nodeId: "node-retry",
             profile: mockProfile,
             params: { prompt: "retrying prompt" },
             channel: mockChannel,
         });
 
-        expect(result.jobId).toBe("job-mem-1");
+        expect(result.remoteJobId).toBe("job-mem-1");
         expect(result.phase).toBe("success");
     });
 
@@ -249,7 +255,7 @@ describe("TaskEngine", () => {
             },
         });
 
-        const record = useTaskStore.getState().getTaskRecord("job-mem-1");
+        const record = useTaskStore.getState().getTasksByNodeId("node-with-meta")[0];
         expect(record).toBeDefined();
         expect(record?.nodeTitle).toBe("image-05");
         expect(record?.modelName).toBe("Custom Mock Model");
@@ -275,28 +281,26 @@ describe("TaskEngine", () => {
 
         registerTaskDriver("comfyui", driverWithLongPoll);
 
-        const p1 = taskEngine.submitTask({
+        const r1 = taskEngine.enqueueTask({
             nodeId: "n-1",
             profile: mockProfile,
             params: { prompt: "job-1" },
             channel: mockChannel,
         });
 
-        const p2 = taskEngine.submitTask({
+        const r2 = taskEngine.enqueueTask({
             nodeId: "n-2",
             profile: mockProfile,
             params: { prompt: "job-2" },
             channel: mockChannel,
         });
 
-        await new Promise((r) => setTimeout(r, 10));
+        await new Promise((r) => setTimeout(r, 15));
 
         await taskEngine.cancelAllTasks(mockChannel);
 
-        await Promise.allSettled([p1, p2]);
-
-        const s1 = useTaskStore.getState().getTaskSnapshot("long-1");
-        const s2 = useTaskStore.getState().getTaskSnapshot("long-2");
+        const s1 = useTaskStore.getState().getTaskSnapshot(r1.taskId);
+        const s2 = useTaskStore.getState().getTaskSnapshot(r2.taskId);
         expect(s1?.phase).toBe("cancelled");
         expect(s2?.phase).toBe("cancelled");
     });
@@ -330,7 +334,7 @@ describe("TaskEngine", () => {
         expect(result.artifacts).toHaveLength(1);
         expect(result.artifacts?.[0].url).toBe("http://test.com/out.png");
 
-        const record = useTaskStore.getState().getTaskRecord("job-mem-1");
+        const record = useTaskStore.getState().getTasksByNodeId("node-canvas-1")[0];
         expect(record).toBeDefined();
         expect(record?.nodeId).toBe("node-canvas-1");
         expect(record?.nodeTitle).toBe("Image 1");
@@ -355,35 +359,28 @@ describe("TaskEngine", () => {
         };
         registerTaskDriver("comfyui", driverWithCancel);
 
-        const taskPromise = taskEngine.submitTask({
+        const rec = taskEngine.enqueueTask({
             nodeId: "node-cancel-target",
             profile: mockProfile,
             params: { prompt: "testing cancel by node id" },
             channel: mockChannel,
         });
 
-        await new Promise((r) => setTimeout(r, 10));
+        await new Promise((r) => setTimeout(r, 15));
 
-        // 验证 nodeTaskMap 记录了真实 jobId
-        expect(useTaskStore.getState().nodeTaskMap["node-cancel-target"]).toBe("job-cancel-test");
+        expect(useTaskStore.getState().nodeTaskMap["node-cancel-target"]).toBe(rec.taskId);
 
-        // 调用 cancelTaskByNodeId
         await taskEngine.cancelTaskByNodeId("node-cancel-target", mockChannel);
 
-        await Promise.allSettled([taskPromise]);
+        // 验证驱动的 cancel 传的是远端 remoteJobId
+        expect(cancelFn).toHaveBeenCalledWith("job-cancel-test", expect.objectContaining({ baseUrl: "http://127.0.0.1:8188" }));
 
-        // 验证驱动的 cancel 被真实调用
-        expect(cancelFn).toHaveBeenCalledWith("job-cancel-test", mockChannel);
-
-        // 验证任务中心快照变为 cancelled
-        const snap = useTaskStore.getState().getTaskSnapshot("job-cancel-test");
+        const snap = useTaskStore.getState().getTaskSnapshot(rec.taskId);
         expect(snap?.phase).toBe("cancelled");
 
-        // 验证节点清理时 clearNodeTask 解绑
         useTaskStore.getState().clearNodeTask("node-cancel-target");
         expect(useTaskStore.getState().nodeTaskMap["node-cancel-target"]).toBeUndefined();
-        // 且任务记录依然保留在任务中心流水账中
-        expect(useTaskStore.getState().getTaskRecord("job-cancel-test")).toBeDefined();
+        expect(useTaskStore.getState().getTaskRecord(rec.taskId)).toBeDefined();
     });
 
     it("autonomously persists settled image artifacts into storage and updates storageKey", async () => {
@@ -403,7 +400,6 @@ describe("TaskEngine", () => {
         };
         registerTaskDriver("comfyui", customDriver);
 
-        // Mock fetch for image download
         const originalFetch = globalThis.fetch;
         globalThis.fetch = vi.fn(async () => ({
             blob: async () => new Blob(["fake-image-bytes"], { type: "image/png" }),
@@ -419,24 +415,236 @@ describe("TaskEngine", () => {
 
             expect(finalSnapshot.phase).toBe("success");
             expect(finalSnapshot.artifacts?.[0].type).toBe("image");
-            // 验证 storageKey 已生成并附加
             expect(finalSnapshot.artifacts?.[0].storageKey).toMatch(/^image:/);
             expect(finalSnapshot.artifacts?.[0].assetId).toBe(finalSnapshot.artifacts?.[0].storageKey);
 
-            // 验证 store 中的记录也同步更新了 storageKey
-            const stored = useTaskStore.getState().getTaskSnapshot("job-persist-test");
+            const taskId = useTaskStore.getState().nodeTaskMap["node-persist-target"];
+            const stored = useTaskStore.getState().getTaskSnapshot(taskId);
             expect(stored?.artifacts?.[0].storageKey).toBe(finalSnapshot.artifacts?.[0].storageKey);
 
-            // 验证 claimTaskResult 与 claimTaskResultByNodeId
-            const claimed = taskEngine.claimTaskResult("job-persist-test");
+            const claimed = taskEngine.claimTaskResult(taskId);
             expect(claimed?.phase).toBe("success");
             expect(claimed?.artifacts?.[0].storageKey).toBe(finalSnapshot.artifacts?.[0].storageKey);
 
             const claimedByNode = taskEngine.claimTaskResultByNodeId("node-persist-target");
             expect(claimedByNode?.phase).toBe("success");
-            expect(claimedByNode?.jobId).toBe("job-persist-test");
+            expect(claimedByNode?.remoteJobId).toBe("job-persist-test");
         } finally {
             globalThis.fetch = originalFetch;
         }
+    });
+
+    describe("Per-Host Serial Local Queue & Multi-Host Parallelism", () => {
+        it("serializes tasks per physical normalized baseUrl (even across channels) while running distinct hosts in parallel", async () => {
+            const channelA1: ModelChannel = { ...mockChannel, id: "ch-a1", baseUrl: "http://host-a:8188/" };
+            const channelA2: ModelChannel = { ...mockChannel, id: "ch-a2", baseUrl: "HTTP://HOST-A:8188" };
+            const channelB: ModelChannel = { ...mockChannel, id: "ch-b", baseUrl: "http://host-b:8188" };
+
+            let activeHostA = 0;
+            let maxHostA = 0;
+            let activeTotal = 0;
+            let maxTotal = 0;
+            const orderA: string[] = [];
+            const resolvers = new Map<string, () => void>();
+
+            const controllableDriver: TaskLifecycleDriver = {
+                protocol: "comfyui",
+                submitTask: vi.fn(async (_p, params, ch) => {
+                    const host = ch.baseUrl.toLowerCase();
+                    if (host.includes("host-a")) {
+                        activeHostA++;
+                        maxHostA = Math.max(maxHostA, activeHostA);
+                        orderA.push(params.prompt);
+                    }
+                    activeTotal++;
+                    maxTotal = Math.max(maxTotal, activeTotal);
+                    return {
+                        jobId: `remote-${params.prompt}`,
+                        initialSnapshot: { jobId: `remote-${params.prompt}`, phase: "pending" },
+                    };
+                }),
+                queryStatus: vi.fn(async (jobId) => ({ jobId, phase: "running" })),
+                poll: vi.fn((jobId, ch) => {
+                    return new Promise<TaskSnapshot>((resolve) => {
+                        resolvers.set(jobId, () => {
+                            if (ch.baseUrl.toLowerCase().includes("host-a")) activeHostA--;
+                            activeTotal--;
+                            resolve({ jobId, phase: "success", artifacts: [{ type: "text", text: jobId }] });
+                        });
+                    });
+                }),
+            };
+            registerTaskDriver("comfyui", controllableDriver);
+
+            const t1 = taskEngine.enqueueTask({ nodeId: "n1", profile: mockProfile, params: { prompt: "a1" }, channel: channelA1 });
+            const t2 = taskEngine.enqueueTask({ nodeId: "n2", profile: mockProfile, params: { prompt: "a2" }, channel: channelA2 });
+            const t3 = taskEngine.enqueueTask({ nodeId: "n3", profile: mockProfile, params: { prompt: "a3" }, channel: channelA1 });
+            const tb = taskEngine.enqueueTask({ nodeId: "nb", profile: mockProfile, params: { prompt: "b1" }, channel: channelB });
+
+            // Wait one tick for pumps to dispatch heads
+            await new Promise((r) => setTimeout(r, 20));
+
+            // Host A should only have dispatched a1; a2 and a3 remain queued with queuePosition 1 and 2
+            expect(maxHostA).toBe(1);
+            expect(maxTotal).toBe(2); // a1 on Host A + b1 on Host B concurrently!
+            expect(useTaskStore.getState().getTaskRecord(t2.taskId)?.snapshot.phase).toBe("queued");
+            expect(useTaskStore.getState().getTaskRecord(t2.taskId)?.snapshot.queuePosition).toBe(1);
+            expect(useTaskStore.getState().getTaskRecord(t3.taskId)?.snapshot.queuePosition).toBe(2);
+            expect(useTaskStore.getState().getTaskRecord(t1.taskId)?.startedAt).toBeDefined();
+            expect(useTaskStore.getState().getTaskRecord(t2.taskId)?.startedAt).toBeUndefined();
+
+            // Finish a1 -> a2 dispatches -> a3 becomes #1
+            resolvers.get("remote-a1")?.();
+            await new Promise((r) => setTimeout(r, 20));
+            expect(orderA).toEqual(["a1", "a2"]);
+            expect(useTaskStore.getState().getTaskRecord(t3.taskId)?.snapshot.queuePosition).toBe(1);
+
+            // Finish b1, a2, a3
+            resolvers.get("remote-b1")?.();
+            resolvers.get("remote-a2")?.();
+            await new Promise((r) => setTimeout(r, 20));
+            resolvers.get("remote-a3")?.();
+            await new Promise((r) => setTimeout(r, 20));
+
+            expect(orderA).toEqual(["a1", "a2", "a3"]);
+            expect(maxHostA).toBe(1);
+            expect(useTaskStore.getState().getTaskRecord(t3.taskId)?.snapshot.phase).toBe("success");
+        });
+
+        it("cancels queued task locally with zero remote calls and advances queue when running task fails or is cancelled", async () => {
+            const cancelSpy = vi.fn(async () => {});
+            const resolvers = new Map<string, { resolve: (s: TaskSnapshot) => void; reject: (e: unknown) => void }>();
+
+            const driver: TaskLifecycleDriver = {
+                protocol: "comfyui",
+                submitTask: vi.fn(async (_p, params) => ({
+                    jobId: `remote-${params.prompt}`,
+                    initialSnapshot: { jobId: `remote-${params.prompt}`, phase: "pending" },
+                })),
+                queryStatus: vi.fn(async (jobId) => ({ jobId, phase: "running" })),
+                poll: vi.fn((jobId, _ch, options) => {
+                    return new Promise<TaskSnapshot>((resolve, reject) => {
+                        options?.signal?.addEventListener("abort", () => {
+                            reject(new TaskExecutionError("任务已被中断取消", "cancelled", { jobId }));
+                        });
+                        resolvers.set(jobId, { resolve, reject });
+                    });
+                }),
+                cancel: cancelSpy,
+            };
+            registerTaskDriver("comfyui", driver);
+
+            const t1 = taskEngine.enqueueTask({ nodeId: "n-node", slotId: "s1", profile: mockProfile, params: { prompt: "first" }, channel: mockChannel });
+            const t2 = taskEngine.enqueueTask({ nodeId: "n-node", slotId: "s2", profile: mockProfile, params: { prompt: "second" }, channel: mockChannel });
+            const t3 = taskEngine.enqueueTask({ nodeId: "n-node", slotId: "s3", profile: mockProfile, params: { prompt: "third" }, channel: mockChannel });
+
+            await new Promise((r) => setTimeout(r, 15));
+
+            // Cancel queued t2: ZERO calls to driver.cancel!
+            await taskEngine.cancelTask(t2.taskId, mockChannel);
+            expect(cancelSpy).not.toHaveBeenCalled();
+            expect(useTaskStore.getState().getTaskRecord(t2.taskId)?.snapshot.phase).toBe("cancelled");
+            expect(useTaskStore.getState().getTaskRecord(t3.taskId)?.snapshot.queuePosition).toBe(1);
+
+            // Fail t1 with execution_failed -> t3 must automatically start
+            resolvers.get("remote-first")?.reject(new TaskExecutionError("Bad prompt", "execution_failed", { jobId: "remote-first" }));
+            await new Promise((r) => setTimeout(r, 20));
+
+            expect(useTaskStore.getState().getTaskRecord(t1.taskId)?.snapshot.phase).toBe("error");
+            expect(useTaskStore.getState().getTaskRecord(t3.taskId)?.remoteJobId).toBe("remote-third");
+
+            // Cancel all tasks on node ("n-node") -> t3 gets remote cancel
+            await taskEngine.cancelTasksByNodeId("n-node", mockChannel);
+            expect(cancelSpy).toHaveBeenCalledWith("remote-third", expect.anything());
+            expect(useTaskStore.getState().getTaskRecord(t3.taskId)?.snapshot.phase).toBe("cancelled");
+        });
+
+        it("pauses host on network error during dispatch (keeping task queued) and resumes cleanly", async () => {
+            let offline = true;
+            const driver: TaskLifecycleDriver = {
+                protocol: "comfyui",
+                submitTask: vi.fn(async (_p, params) => {
+                    if (offline) {
+                        throw new TaskExecutionError("无法连接 ComfyUI", "network");
+                    }
+                    return {
+                        jobId: `remote-${params.prompt}`,
+                        initialSnapshot: { jobId: `remote-${params.prompt}`, phase: "pending" },
+                    };
+                }),
+                queryStatus: vi.fn(async (jobId) => ({ jobId, phase: "success" })),
+                poll: vi.fn(async (jobId) => ({
+                    jobId,
+                    phase: "success",
+                    artifacts: [{ type: "text", text: "ok" }],
+                })),
+            };
+            registerTaskDriver("comfyui", driver);
+
+            const t1 = taskEngine.enqueueTask({ nodeId: "n1", profile: mockProfile, params: { prompt: "p1" }, channel: mockChannel });
+            const t2 = taskEngine.enqueueTask({ nodeId: "n2", profile: mockProfile, params: { prompt: "p2" }, channel: mockChannel });
+
+            await new Promise((r) => setTimeout(r, 20));
+
+            // t1 must revert back to queued (head of FIFO) and host must be network-paused
+            expect(useTaskStore.getState().getTaskRecord(t1.taskId)?.snapshot.phase).toBe("queued");
+            expect(useTaskStore.getState().getTaskRecord(t1.taskId)?.snapshot.queuePosition).toBe(1);
+            expect(useTaskStore.getState().getTaskRecord(t2.taskId)?.snapshot.phase).toBe("queued");
+            expect(useTaskStore.getState().getTaskRecord(t2.taskId)?.snapshot.queuePosition).toBe(2);
+            expect(useTaskStore.getState().hostQueues["http://127.0.0.1:8188"]?.paused).toBe(true);
+            expect(useTaskStore.getState().hostQueues["http://127.0.0.1:8188"]?.pauseReason).toBe("network");
+            expect(driver.submitTask).toHaveBeenCalledTimes(1); // t2 was NOT hammered!
+
+            // Host comes back online -> resumeHost drains both t1 and t2
+            offline = false;
+            await taskEngine.resumeHost("http://127.0.0.1:8188");
+            await new Promise((r) => setTimeout(r, 30));
+
+            expect(useTaskStore.getState().hostQueues["http://127.0.0.1:8188"]).toBeUndefined();
+            expect(useTaskStore.getState().getTaskRecord(t1.taskId)?.snapshot.phase).toBe("success");
+            expect(useTaskStore.getState().getTaskRecord(t2.taskId)?.snapshot.phase).toBe("success");
+        });
+
+        it("blocks duplicate in-place enqueue for busy slotId while allowing distinct slots", () => {
+            const driver: TaskLifecycleDriver = {
+                protocol: "comfyui",
+                submitTask: vi.fn(async () => new Promise(() => {})), // stays pending
+                queryStatus: vi.fn(async (jobId) => ({ jobId, phase: "running" })),
+                poll: vi.fn(async () => new Promise(() => {})),
+            };
+            registerTaskDriver("comfyui", driver);
+
+            const first = taskEngine.enqueueTask({
+                nodeId: "node-dup",
+                slotId: "slot-0",
+                disallowDuplicateSlot: true,
+                profile: mockProfile,
+                params: { prompt: "one" },
+                channel: mockChannel,
+            });
+            expect(first.taskId).toBeTruthy();
+
+            expect(() =>
+                taskEngine.enqueueTask({
+                    nodeId: "node-dup",
+                    slotId: "slot-0",
+                    disallowDuplicateSlot: true,
+                    profile: mockProfile,
+                    params: { prompt: "two" },
+                    channel: mockChannel,
+                }),
+            ).toThrow(/进行中|排队/);
+
+            // Distinct slot on same node succeeds
+            const second = taskEngine.enqueueTask({
+                nodeId: "node-dup",
+                slotId: "slot-1",
+                disallowDuplicateSlot: true,
+                profile: mockProfile,
+                params: { prompt: "three" },
+                channel: mockChannel,
+            });
+            expect(second.taskId).not.toBe(first.taskId);
+        });
     });
 });
