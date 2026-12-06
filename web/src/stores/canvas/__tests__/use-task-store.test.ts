@@ -10,7 +10,13 @@ import type { TaskSnapshot } from "@/services/api/task/types";
 
 describe("useTaskStore", () => {
     beforeEach(() => {
-        useTaskStore.setState({ activeTasks: {}, nodeTaskMap: {}, taskRecords: {} });
+        useTaskStore.setState({
+            activeTasks: {},
+            nodeTaskMap: {},
+            nodeTaskIds: {},
+            taskRecords: {},
+            hostQueues: {},
+        });
     });
 
     it("sets and gets task snapshot by taskId and nodeId", () => {
@@ -191,6 +197,128 @@ describe("useTaskStore", () => {
         it("exports TASK_STORE_KEY and initial hydrated status", () => {
             expect(TASK_STORE_KEY).toBe("infinite-canvas:task_store");
             expect(typeof useTaskStore.getState().hydrated).toBe("boolean");
+        });
+
+        it("supports 1:N nodeTaskIds, per-host FIFO queuePosition calculation, and host pause state", () => {
+            const store = useTaskStore.getState();
+            store.enqueueTaskRecord({
+                taskId: "t-1",
+                nodeId: "node-batch",
+                slotId: "slot-1",
+                channelId: "ch-1",
+                hostUrl: "http://127.0.0.1:8188",
+                createdAt: 1000,
+                snapshot: { jobId: "t-1", phase: "running", progressPct: 20 },
+            });
+            store.enqueueTaskRecord({
+                taskId: "t-2",
+                nodeId: "node-batch",
+                slotId: "slot-2",
+                channelId: "ch-1",
+                hostUrl: "http://127.0.0.1:8188",
+                createdAt: 2000,
+                snapshot: { jobId: "t-2", phase: "queued" },
+            });
+            store.enqueueTaskRecord({
+                taskId: "t-3",
+                nodeId: "node-other",
+                channelId: "ch-1",
+                hostUrl: "http://127.0.0.1:8188",
+                createdAt: 3000,
+                snapshot: { jobId: "t-3", phase: "queued" },
+            });
+            store.enqueueTaskRecord({
+                taskId: "t-b1",
+                nodeId: "node-b",
+                channelId: "ch-2",
+                hostUrl: "http://192.168.1.50:8188",
+                createdAt: 1500,
+                snapshot: { jobId: "t-b1", phase: "queued" },
+            });
+
+            // 1:N mapping
+            expect(useTaskStore.getState().getTasksByNodeId("node-batch").map((r) => r.taskId)).toEqual(["t-1", "t-2"]);
+            // Prioritizes running over queued for single-status view
+            expect(useTaskStore.getState().getTaskByNodeId("node-batch")?.jobId).toBe("t-1");
+
+            // Dynamic per-host FIFO queuePosition
+            expect(useTaskStore.getState().getTaskRecord("t-2")?.snapshot.queuePosition).toBe(1);
+            expect(useTaskStore.getState().getTaskRecord("t-3")?.snapshot.queuePosition).toBe(2);
+            expect(useTaskStore.getState().getTaskRecord("t-b1")?.snapshot.queuePosition).toBe(1);
+
+            // Next queued & in-flight helpers
+            expect(useTaskStore.getState().getInFlightTaskForHost("http://127.0.0.1:8188")?.taskId).toBe("t-1");
+            expect(useTaskStore.getState().getNextQueuedTaskForHost("http://127.0.0.1:8188")?.taskId).toBe("t-2");
+
+            // Cancel t-2 locally and verify t-3 becomes #1
+            useTaskStore.getState().setTaskSnapshot("t-2", { jobId: "t-2", phase: "cancelled" }, "node-batch");
+            expect(useTaskStore.getState().getTaskRecord("t-3")?.snapshot.queuePosition).toBe(1);
+
+            // Host pause & summary
+            useTaskStore.getState().setHostPaused("http://127.0.0.1:8188", true, "network", "离线");
+            const summary = useTaskStore.getState().getQueueSummary();
+            expect(summary.runningCount).toBe(1);
+            expect(summary.queuedCount).toBe(2);
+            expect(summary.pausedHostCount).toBe(1);
+            expect(summary.activeCount).toBe(3);
+        });
+
+        it("prunes settled history to latest 100 records while keeping all unsettled tasks intact", () => {
+            const store = useTaskStore.getState();
+            // Add 2 unsettled tasks (very old timestamps)
+            store.enqueueTaskRecord({
+                taskId: "unsettled-1",
+                nodeId: "node-u1",
+                channelId: "ch-1",
+                hostUrl: "http://127.0.0.1:8188",
+                createdAt: 1,
+                snapshot: { jobId: "unsettled-1", phase: "queued" },
+            });
+            store.enqueueTaskRecord({
+                taskId: "unsettled-2",
+                nodeId: "node-u2",
+                channelId: "ch-1",
+                hostUrl: "http://127.0.0.1:8188",
+                createdAt: 2,
+                snapshot: { jobId: "unsettled-2", phase: "running" },
+            });
+
+            // Add 105 settled tasks
+            for (let i = 1; i <= 105; i++) {
+                store.enqueueTaskRecord({
+                    taskId: `settled-${i}`,
+                    nodeId: `node-s-${i}`,
+                    channelId: "ch-1",
+                    hostUrl: "http://127.0.0.1:8188",
+                    createdAt: 100 + i,
+                    payload: {
+                        profileId: "image-z-turbo",
+                        mode: "image",
+                        params: {
+                            prompt: "p",
+                            references: [{ id: "r1", type: "image", storageKey: "image:k1", dataUrl: "data:image/png;base64,HUGE" }],
+                        },
+                    },
+                    snapshot: { jobId: `settled-${i}`, phase: "pending" },
+                });
+                store.setTaskSnapshot(`settled-${i}`, {
+                    jobId: `settled-${i}`,
+                    phase: "success",
+                    artifacts: [{ type: "image", url: "blob:x", storageKey: `image:out-${i}` }],
+                }, `node-s-${i}`);
+            }
+
+            const { activeList, completedList } = useTaskStore.getState().getQueueLists();
+            expect(activeList.map((r) => r.taskId)).toContain("unsettled-1");
+            expect(activeList.map((r) => r.taskId)).toContain("unsettled-2");
+            expect(completedList).toHaveLength(100);
+            // Oldest 5 settled records were pruned
+            expect(useTaskStore.getState().getTaskRecord("settled-1")).toBeUndefined();
+            expect(useTaskStore.getState().getTaskRecord("settled-5")).toBeUndefined();
+            expect(useTaskStore.getState().getTaskRecord("settled-6")).toBeDefined();
+            expect(useTaskStore.getState().getTaskRecord("settled-105")).toBeDefined();
+            // Settled heavy inline dataUrl stripped
+            expect(useTaskStore.getState().getTaskRecord("settled-105")?.payload?.params?.references?.[0]?.dataUrl).toBeUndefined();
         });
     });
 });

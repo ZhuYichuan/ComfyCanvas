@@ -30,20 +30,36 @@ _Avoid_: Node Selector, Add Node Popup, Double Click Menu
 
 ## Task Lifecycle & Execution
 
+**Compute Host**:
+The normalized ComfyUI server endpoint representing one physical execution host; **TaskEngine** enforces at most one in-flight task per **Compute Host** regardless of how many channel configurations point to it.
+_Avoid_: Server URL, Worker Node, Machine
+
+**Local Queue**:
+The client-side, IndexedDB-persisted per-**Compute Host** FIFO waiting queue maintained by **TaskEngine** before tasks are dispatched one-by-one to ComfyUI.
+_Avoid_: Remote Queue, Pending List, Buffer
+
+**Task ID**:
+The immutable local identifier assigned immediately when a task enters the **Local Queue**, uniquely identifying the task across queueing, execution, and claiming.
+_Avoid_: Local Job ID, Ticket Hash
+
+**Remote Job ID**:
+The vendor execution identifier (`prompt_id`) assigned only after a task leaves the **Local Queue** and is accepted by a **Compute Host**.
+_Avoid_: Prompt ID, Server Task ID
+
 **TaskDaemon**:
-The singleton background daemon module resident at the application root responsible for continuous ComfyUI lifecycle dispatching, background polling, automatic artifact downloading, and IndexedDB persistence, operating independently of the transient canvas viewport lifecycle.
+The singleton background daemon module resident at the application root responsible for continuous ComfyUI lifecycle dispatching, background polling, host health probing, automatic artifact downloading, and IndexedDB persistence, operating independently of the transient canvas viewport lifecycle.
 _Avoid_: TaskWorker, BackgroundProcess, DaemonThread
 
 **Ticket and Claim**:
-The asynchronous consumption protocol between canvas nodes and TaskEngine. Nodes obtain a lightweight task ticket (`jobId`) upon dispatch without blocking on remote execution, and claim settled local artifacts from storage upon mounting or completion events.
+The asynchronous consumption protocol between canvas nodes and **TaskEngine**. Nodes obtain an immediate local **Task ID** at enqueue time (supporting `1:N` multi-slot claims) without blocking on remote execution, and claim settled local artifacts from storage upon mounting or completion events.
 _Avoid_: Poll on mount, fetch result, async wait
 
 **TaskEngine**:
-The deep coordinator module managing the full task lifecycle across validation, driver dispatching, status streaming, cancellation, and artifact settlement. Callers submit semantic parameters and subscribe to status without exposing protocol-specific details.
+The deep coordinator module managing the full task lifecycle across validation, per-**Compute Host** **Local Queue** serialization, driver dispatching, status streaming, cancellation, and artifact settlement. Callers submit semantic parameters and subscribe to status without exposing protocol-specific details.
 _Avoid_: TaskManager, JobScheduler, DispatchService
 
 **TaskLifecycleDriver**:
-The provider-specific adapter at the task lifecycle seam responsible for submitting, querying, polling, and aborting tasks on a specific backend protocol (e.g. ComfyUI, external HTTP, in-memory test driver).
+The provider-specific adapter at the task lifecycle seam responsible for submitting, querying, polling, health-checking, and aborting tasks on a specific backend protocol (e.g. ComfyUI, external HTTP, in-memory test driver).
 _Avoid_: TaskPoller, JobHandler, BackendService
 
 **TaskSubmissionParams**:
@@ -55,7 +71,7 @@ The outcome of one canvas generation attempt across its result Node Card, its im
 _Avoid_: Node finalization, batch completion, generation cleanup
 
 **TaskSnapshot**:
-The universal domain value object describing the point-in-time lifecycle status of a task across all backend providers (phase, queue position, progress, error, artifacts).
+The universal domain value object describing the point-in-time lifecycle status of a task across all backend providers (phase, local queue position, progress, error, artifacts).
 _Avoid_: JobResult, StatusResponse, TaskPayload
 
 **TaskExecutionError**:
@@ -63,7 +79,7 @@ The normalized domain exception representing task failure with standardized cate
 _Avoid_: ComfyuiError, VendorException, ApiError
 
 **Queue Position**:
-A task's 1-based place in the remote pending queue, meaningful only while the task has not started executing.
+A task's 1-based place in its **Compute Host**'s **Local Queue**, meaningful only while the task is `queued` and not yet dispatched to ComfyUI.
 _Avoid_: Queue index, wait number, remaining count
 
 **Node Progress**:

@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { TaskExecutionError, isTaskRetryable } from "../errors";
-import type { TaskSnapshot, TaskArtifact, TaskSubmissionParams, TaskResourceReference } from "../types";
+import {
+    normalizeComputeHostUrl,
+    type TaskSnapshot,
+    type TaskArtifact,
+    type TaskSubmissionParams,
+    type TaskResourceReference,
+    type TaskPhase,
+    type FrozenTaskPayload,
+    type HostQueueStatus,
+} from "../types";
 import type { WorkflowModelProfile } from "@/services/api/models/types";
 
 describe("Task Types and Domain Errors", () => {
@@ -129,5 +138,36 @@ describe("Task Types and Domain Errors", () => {
 
         expect(getProtocol(comfyProfile)).toBe("comfyui:2");
         expect(getProtocol(restProfile)).toBe("http_rest:/v1/images/generations");
+    });
+
+    it("normalizes Compute Host URLs consistently and supports 7-phase TaskPhase + HostQueueStatus", () => {
+        expect(normalizeComputeHostUrl("  HTTP://127.0.0.1:8188/// ")).toBe("http://127.0.0.1:8188");
+        expect(normalizeComputeHostUrl("https://Comfy.Example.com:8443/api/")).toBe("https://comfy.example.com:8443/api");
+        expect(normalizeComputeHostUrl("")).toBe("");
+
+        const phases: TaskPhase[] = ["queued", "pending", "running", "success", "error", "cancelled", "lost"];
+        expect(phases).toHaveLength(7);
+
+        const frozen: FrozenTaskPayload = {
+            profileId: "image-z-turbo",
+            mode: "image",
+            params: { prompt: "sunset", references: [] },
+        };
+        const hostStatus: HostQueueStatus = {
+            hostUrl: "http://127.0.0.1:8188",
+            paused: true,
+            pauseReason: "network",
+            pauseMessage: "ECONNREFUSED",
+            pausedAt: 1000,
+        };
+        const snap: TaskSnapshot = {
+            jobId: "local-task-1",
+            remoteJobId: "comfy-prompt-99",
+            phase: "running",
+            queuePosition: undefined,
+        };
+        expect(frozen.profileId).toBe("image-z-turbo");
+        expect(hostStatus.pauseReason).toBe("network");
+        expect(snap.remoteJobId).toBe("comfy-prompt-99");
     });
 });

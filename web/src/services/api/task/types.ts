@@ -2,15 +2,31 @@ import type { ModelChannel } from "@/stores/use-config-store";
 import type { WorkflowModelProfile } from "@/services/api/models/types";
 
 /**
- * 任务生命周期统一阶段 (6 大核心状态)
+ * 任务生命周期统一阶段 (7 大核心状态)
  */
 export type TaskPhase =
-    | "pending"     // 排队中 (在远端队列等待算力调度)
+    | "queued"      // 本地队列等待中 (尚未发往 ComfyUI)
+    | "pending"     // 排队中 / 即将执行 (已出队，等待算力调度)
     | "running"     // 执行中 (正在计算生成)
     | "success"     // 执行成功 (生成完毕且产物就绪)
     | "error"       // 执行失败 (模型推理报错或非法参数)
     | "cancelled"   // 任务取消 (用户主动中断或远端撤销)
     | "lost";       // 任务丢失 (远端无此任务痕迹，但本地存在等待上下文)
+
+/**
+ * 规范化 Compute Host 物理地址 (作为串行队列互斥键)
+ */
+export function normalizeComputeHostUrl(baseUrl?: string): string {
+    const trimmed = (baseUrl || "").trim();
+    if (!trimmed) return "";
+    try {
+        const parsed = new URL(trimmed);
+        const path = parsed.pathname.replace(/\/+$/, "");
+        return `${parsed.protocol.toLowerCase()}//${parsed.host.toLowerCase()}${path}`;
+    } catch {
+        return trimmed.replace(/\/+$/, "").toLowerCase();
+    }
+}
 
 /**
  * 多模态统一产物契约
@@ -73,8 +89,9 @@ export interface TaskNetworkRetryInfo {
  */
 export interface TaskSnapshot {
     jobId: string;
+    remoteJobId?: string;                // ComfyUI 分配的 prompt_id (queued 阶段为空)
     phase: TaskPhase;
-    queuePosition?: number;              // 排队位次（从 1 开始）
+    queuePosition?: number;              // 本地队列排队位次（从 1 开始）
     progressPct?: number;                // 0 ~ 99 执行进度估算（成功前不上 100）
     progressNode?: {                     // 当前执行节点（用于展示 21/50 这类步数）
         classType: string;
@@ -85,6 +102,28 @@ export interface TaskSnapshot {
     artifacts?: TaskArtifact[];          // 成功时的产物列表
     networkRetry?: TaskNetworkRetryInfo; // 临时断线重试态
     raw?: unknown;                       // 原始厂商 Payload (供调试与日志)
+}
+
+/**
+ * 本地排队时冻结的任务可序列化载荷
+ */
+export interface FrozenTaskPayload {
+    profileId: string;
+    profile?: WorkflowModelProfile;
+    mode?: "image" | "video" | "text" | "audio" | string;
+    params: TaskSubmissionParams;
+}
+
+/**
+ * 按物理 Compute Host 维护的队列状态
+ */
+export interface HostQueueStatus {
+    hostUrl: string;
+    paused: boolean;
+    pauseReason?: "network" | "manual";
+    pauseMessage?: string;
+    pausedAt?: number;
+    lastError?: string;
 }
 
 /**
@@ -145,4 +184,9 @@ export interface TaskLifecycleDriver {
         jobId: string,
         channel: ModelChannel,
     ): Promise<void>;
+
+    /**
+     * 轻量探测 Compute Host 在线健康状态
+     */
+    checkHealth?(channel: ModelChannel): Promise<boolean>;
 }
