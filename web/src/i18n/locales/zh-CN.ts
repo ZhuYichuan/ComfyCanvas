@@ -1137,8 +1137,16 @@ export default {
             "taskSuccess": "生成成功",
             "taskFailed": "生成失败",
             "taskCancelled": "已取消",
-            "taskPending": "等待排队中...",
-            "taskRunning": "正在生成中..."
+            "taskQueued": "本地排队",
+            "taskPending": "等待算力",
+            "taskRunning": "正在生成中...",
+            "hostPausedNetwork": "主机离线已暂停",
+            "hostPausedManual": "已手动暂停",
+            "pauseHost": "暂停派发",
+            "resumeHost": "继续派发",
+            "clearQueued": "清空排队",
+            "fromOtherProject": "其他画布",
+            "jumpToProject": "前往画布并定位"
         },
         "monitor": {
             "buttonTitle": "点击查看硬件负载与切换 ComfyUI 主机",

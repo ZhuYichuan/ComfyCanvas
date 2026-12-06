@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CanvasTaskCenter } from "../canvas-task-center";
 import { useTaskStore } from "@/stores/canvas/use-task-store";
+import { taskEngine } from "@/services/api/task/engine";
 
 vi.mock("react-i18next", async (importOriginal) => ({
     ...(await importOriginal<any>()),
@@ -18,6 +19,14 @@ vi.mock("react-i18next", async (importOriginal) => ({
             if (key === "canvas.taskCenter.emptyCompleted") return "暂无已完成的任务记录";
             if (key === "canvas.taskCenter.tabActive") return `进行中 (${opts?.count})`;
             if (key === "canvas.taskCenter.tabCompleted") return `已完成 (${opts?.count})`;
+            if (key === "canvas.taskCenter.taskQueued") return "本地排队";
+            if (key === "canvas.taskCenter.taskPending") return "等待算力";
+            if (key === "canvas.taskCenter.hostPausedNetwork") return "主机离线已暂停";
+            if (key === "canvas.taskCenter.hostPausedManual") return "已手动暂停";
+            if (key === "canvas.taskCenter.pauseHost") return "暂停派发";
+            if (key === "canvas.taskCenter.resumeHost") return "继续派发";
+            if (key === "canvas.taskCenter.clearQueued") return "清空排队";
+            if (key === "canvas.taskCenter.fromOtherProject") return "其他画布";
             return key;
         },
     }),
@@ -41,7 +50,13 @@ describe("CanvasTaskCenter", () => {
     let container: HTMLDivElement;
 
     beforeEach(() => {
-        useTaskStore.setState({ activeTasks: {}, nodeTaskMap: {}, taskRecords: {} });
+        useTaskStore.setState({
+            activeTasks: {},
+            nodeTaskMap: {},
+            nodeTaskIds: {},
+            taskRecords: {},
+            hostQueues: {},
+        });
         vi.stubGlobal("React", React);
         vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
         container = document.createElement("div");
@@ -202,5 +217,71 @@ describe("CanvasTaskCenter", () => {
         });
 
         expect(Object.keys(useTaskStore.getState().taskRecords).length).toBe(0);
+    });
+
+    it("renders local queued #N position, host pause controls, and cross-project locate badge", async () => {
+        const onLocateTask = vi.fn();
+        const resumeSpy = vi.spyOn(taskEngine, "resumeHost").mockResolvedValue(undefined);
+        const clearSpy = vi.spyOn(taskEngine, "clearQueuedTasksForHost").mockReturnValue([]);
+
+        useTaskStore.getState().enqueueTaskRecord({
+            taskId: "t-run",
+            nodeId: "n-1",
+            nodeTitle: "当前图",
+            projectId: "proj-a",
+            projectTitle: "画布 A",
+            channelId: "ch-1",
+            channelName: "本地 8188",
+            hostUrl: "http://127.0.0.1:8188",
+            createdAt: 1000,
+            snapshot: { jobId: "t-run", phase: "running", progressPct: 50 },
+        });
+        useTaskStore.getState().enqueueTaskRecord({
+            taskId: "t-q1",
+            nodeId: "n-2",
+            nodeTitle: "跨项目图",
+            projectId: "proj-b",
+            projectTitle: "角色分镜",
+            channelId: "ch-1",
+            channelName: "本地 8188",
+            hostUrl: "http://127.0.0.1:8188",
+            createdAt: 2000,
+            snapshot: { jobId: "t-q1", phase: "queued" },
+        });
+        useTaskStore.getState().setHostPaused("http://127.0.0.1:8188", true, "network", "连接超时");
+
+        await act(async () => {
+            root.render(<CanvasTaskCenter currentProjectId="proj-a" onLocateTask={onLocateTask} />);
+        });
+
+        expect(container.textContent).toContain("⚡ 1 运行 (1 排队)");
+        expect(container.textContent).toContain("本地排队 #1");
+        expect(container.textContent).toContain("主机离线已暂停");
+        expect(container.textContent).toContain("角色分镜");
+
+        // Click resume host button
+        const resumeBtn = container.querySelector('[data-testid="resume-host-btn"]');
+        expect(resumeBtn).not.toBeNull();
+        await act(async () => {
+            resumeBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        });
+        expect(resumeSpy).toHaveBeenCalledWith("http://127.0.0.1:8188");
+
+        // Click clear queued button
+        const clearQueuedBtn = container.querySelector('[data-testid="clear-queued-btn"]');
+        expect(clearQueuedBtn).not.toBeNull();
+        await act(async () => {
+            clearQueuedBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        });
+        expect(clearSpy).toHaveBeenCalledWith("http://127.0.0.1:8188");
+
+        // Click cross-project task card -> invokes onLocateTask with full record
+        const cards = container.querySelectorAll(".group.relative.cursor-pointer");
+        const crossProjCard = Array.from(cards).find((el) => el.textContent?.includes("跨项目图"));
+        expect(crossProjCard).toBeDefined();
+        await act(async () => {
+            crossProjCard?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        });
+        expect(onLocateTask).toHaveBeenCalledWith(expect.objectContaining({ taskId: "t-q1", projectId: "proj-b", nodeId: "n-2" }));
     });
 });

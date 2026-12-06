@@ -1,34 +1,42 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button, Modal, Popover, Progress, Tabs, Tooltip, message } from "antd";
 import { useTranslation } from "react-i18next";
 import {
     AlertTriangle,
     CheckCircle2,
     Copy,
+    ExternalLink,
     FileText,
     Image as ImageIcon,
     ListTodo,
     Loader2,
     Music,
     Navigation,
+    Pause,
+    Play,
     RotateCw,
+    Server,
     Trash2,
     Video,
     X,
 } from "lucide-react";
 import {
+    useHostQueues,
     useTaskQueueSummary,
     useTaskQueueList,
     useTaskStore,
     type TaskItemRecord,
 } from "@/stores/canvas/use-task-store";
 import { taskEngine } from "@/services/api/task/engine";
+import { normalizeComputeHostUrl } from "@/services/api/task/types";
 import { resolveModelChannel, useConfigStore } from "@/stores/use-config-store";
 import { useThemeStore } from "@/stores/use-theme-store";
 import { canvasThemes } from "@/lib/canvas-theme";
 
 export interface CanvasTaskCenterProps {
+    currentProjectId?: string;
     onLocateNode?: (nodeId: string) => void;
+    onLocateTask?: (record: TaskItemRecord) => void;
     onRetryTask?: (record: TaskItemRecord) => void;
     onCancelTask?: (nodeId: string) => void;
     onCancelAll?: () => void;
@@ -47,23 +55,93 @@ function getNodeIcon(nodeType?: string) {
     }
 }
 
-export function CanvasTaskCenter({ onLocateNode, onRetryTask, onCancelTask, onCancelAll }: CanvasTaskCenterProps) {
+export function CanvasTaskCenter({
+    currentProjectId,
+    onLocateNode,
+    onLocateTask,
+    onRetryTask,
+    onCancelTask,
+    onCancelAll,
+}: CanvasTaskCenterProps) {
     const { t } = useTranslation();
     const colorTheme = useThemeStore((state) => state.theme);
     const theme = canvasThemes[colorTheme];
 
     const config = useConfigStore((state) => state.config);
-    const effectiveChannel = config.channels?.find((c) => c.id === config.channelId)
-        || config.channels?.[0]
-        || resolveModelChannel(config, config.model || config.imageModel || "");
+    const effectiveChannel =
+        config.channels?.find((c) => c.id === config.channelId) ||
+        config.channels?.[0] ||
+        resolveModelChannel(config, config.model || config.imageModel || "");
 
     const summary = useTaskQueueSummary();
     const { activeList, completedList } = useTaskQueueList();
+    const hostQueues = useHostQueues();
     const clearCompletedTasks = useTaskStore((state) => state.clearCompletedTasks);
 
     const [popoverOpen, setPopoverOpen] = useState(false);
     const [activeTab, setActiveTab] = useState<string>("active");
     const [cancellingAll, setCancellingAll] = useState(false);
+
+    // 按 Compute Host 聚合活跃与暂停主机控制信息
+    const hostEntries = useMemo(() => {
+        const map = new Map<
+            string,
+            {
+                hostUrl: string;
+                label: string;
+                queuedCount: number;
+                inFlightCount: number;
+                paused: boolean;
+                pauseReason?: "network" | "manual";
+                pauseMessage?: string;
+            }
+        >();
+
+        for (const rec of activeList) {
+            const hostUrl = normalizeComputeHostUrl(rec.hostUrl || rec.dispatchedBaseUrl);
+            if (!hostUrl) continue;
+            const existing = map.get(hostUrl) || {
+                hostUrl,
+                label: rec.channelName || hostUrl.replace(/^https?:\/\//i, ""),
+                queuedCount: 0,
+                inFlightCount: 0,
+                paused: Boolean(hostQueues[hostUrl]?.paused),
+                pauseReason: hostQueues[hostUrl]?.pauseReason,
+                pauseMessage: hostQueues[hostUrl]?.pauseMessage,
+            };
+            if (rec.snapshot.phase === "queued") existing.queuedCount++;
+            else existing.inFlightCount++;
+            map.set(hostUrl, existing);
+        }
+
+        for (const hq of Object.values(hostQueues)) {
+            if (!hq.paused) continue;
+            if (!map.has(hq.hostUrl)) {
+                const matchedCh = config.channels?.find(
+                    (c) => normalizeComputeHostUrl(c.comfyuiProxyUrl || c.baseUrl) === hq.hostUrl,
+                );
+                map.set(hq.hostUrl, {
+                    hostUrl: hq.hostUrl,
+                    label: matchedCh?.name || hq.hostUrl.replace(/^https?:\/\//i, ""),
+                    queuedCount: 0,
+                    inFlightCount: 0,
+                    paused: true,
+                    pauseReason: hq.pauseReason,
+                    pauseMessage: hq.pauseMessage,
+                });
+            }
+        }
+
+        return Array.from(map.values());
+    }, [activeList, hostQueues, config.channels]);
+
+    const handleLocate = (item: TaskItemRecord) => {
+        if (onLocateTask) {
+            onLocateTask(item);
+        } else {
+            onLocateNode?.(item.nodeId);
+        }
+    };
 
     // 全部取消确认
     const handleConfirmCancelAll = () => {
@@ -95,7 +173,9 @@ export function CanvasTaskCenter({ onLocateNode, onRetryTask, onCancelTask, onCa
     const handleCancelSingle = async (item: TaskItemRecord, event: React.MouseEvent) => {
         event.stopPropagation();
         try {
-            if (onCancelTask) {
+            if (item.snapshot.phase === "queued") {
+                await taskEngine.cancelTask(item.taskId);
+            } else if (onCancelTask) {
                 onCancelTask(item.nodeId);
             } else {
                 await taskEngine.cancelTask(item.taskId, effectiveChannel);
@@ -103,6 +183,20 @@ export function CanvasTaskCenter({ onLocateNode, onRetryTask, onCancelTask, onCa
             message.info(t("canvas.taskCenter.taskCancelled"));
         } catch {
             message.error(t("canvas.taskCenter.cancelFailed", "取消任务失败"));
+        }
+    };
+
+    // 单任务重试
+    const handleRetrySingle = async (item: TaskItemRecord, event: React.MouseEvent) => {
+        event.stopPropagation();
+        if (onRetryTask) {
+            onRetryTask(item);
+            return;
+        }
+        try {
+            await taskEngine.retryTask(item.taskId);
+        } catch (err) {
+            message.error(err instanceof Error ? err.message : t("canvas.taskCenter.retryFailed", "重试失败"));
         }
     };
 
@@ -115,36 +209,40 @@ export function CanvasTaskCenter({ onLocateNode, onRetryTask, onCancelTask, onCa
         });
     };
 
-    // 触发按钮标题与文案：仅当存在真实在途活跃任务时才显示数量徽标，避免终态失败历史误导为进行中任务
-    const buttonText = summary.activeCount > 0
-        ? summary.pendingCount > 0
-            ? t("canvas.taskCenter.buttonWithPending", {
-                  running: summary.runningCount,
-                  pending: summary.pendingCount,
-              })
-            : t("canvas.taskCenter.buttonActive", { count: summary.activeCount })
-        : t("canvas.taskCenter.buttonText");
+    const waitingCount = summary.queuedCount + summary.pendingCount;
+    const buttonText =
+        summary.activeCount > 0
+            ? waitingCount > 0
+                ? t("canvas.taskCenter.buttonWithPending", {
+                      running: summary.runningCount,
+                      pending: waitingCount,
+                  })
+                : t("canvas.taskCenter.buttonActive", { count: summary.activeCount })
+            : t("canvas.taskCenter.buttonText");
 
-    const buttonTooltip = summary.activeCount > 0
-        ? t("canvas.taskCenter.buttonTitle")
-        : summary.hasError
-          ? `${t("canvas.taskCenter.buttonTitle")} (${summary.errorCount} 个失败记录)`
-          : t("canvas.taskCenter.buttonTitle");
+    const buttonTooltip =
+        summary.activeCount > 0
+            ? t("canvas.taskCenter.buttonTitle")
+            : summary.hasError
+              ? `${t("canvas.taskCenter.buttonTitle")} (${summary.errorCount} 个失败记录)`
+              : t("canvas.taskCenter.buttonTitle");
 
     const renderTaskCard = (item: TaskItemRecord) => {
         const { snapshot } = item;
+        const isQueued = snapshot.phase === "queued";
         const isRunning = snapshot.phase === "running";
         const isPending = snapshot.phase === "pending";
         const isSuccess = snapshot.phase === "success";
-        const isError = snapshot.phase === "error";
+        const isError = snapshot.phase === "error" || snapshot.phase === "lost";
         const isCancelled = snapshot.phase === "cancelled";
+        const isOtherProject = Boolean(item.projectId && currentProjectId && item.projectId !== currentProjectId);
 
         const primaryArtifact = snapshot.artifacts?.[0];
 
         return (
             <div
                 key={item.taskId}
-                onClick={() => onLocateNode?.(item.nodeId)}
+                onClick={() => handleLocate(item)}
                 className="group relative cursor-pointer rounded-xl border p-2.5 transition hover:shadow-md"
                 style={{
                     borderColor: isError
@@ -160,9 +258,20 @@ export function CanvasTaskCenter({ onLocateNode, onRetryTask, onCancelTask, onCa
                     <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold" style={{ color: theme.node.text }}>
                         <span className="opacity-75">{getNodeIcon(item.nodeType)}</span>
                         <span className="truncate">{item.nodeTitle || item.nodeId}</span>
+                        {isOtherProject ? (
+                            <span
+                                className="inline-flex max-w-[96px] items-center gap-0.5 truncate rounded px-1.5 py-0.5 text-[10px] font-normal text-blue-600 dark:text-blue-400"
+                                style={{
+                                    background: theme.mode === "dark" ? "rgba(59,130,246,0.12)" : "rgba(59,130,246,0.08)",
+                                }}
+                            >
+                                <ExternalLink className="size-2.5 shrink-0" />
+                                <span className="truncate">{item.projectTitle || t("canvas.taskCenter.fromOtherProject")}</span>
+                            </span>
+                        ) : null}
                         {item.modelName ? (
                             <span
-                                className="max-w-[120px] truncate rounded px-1.5 py-0.5 text-[10px] font-normal"
+                                className="max-w-[110px] truncate rounded px-1.5 py-0.5 text-[10px] font-normal"
                                 style={{
                                     background: theme.mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)",
                                     color: theme.node.text,
@@ -174,10 +283,17 @@ export function CanvasTaskCenter({ onLocateNode, onRetryTask, onCancelTask, onCa
                     </div>
 
                     {/* 状态徽标与快捷按钮 */}
-                    <div className="flex items-center gap-1">
-                        {isPending ? (
+                    <div className="flex shrink-0 items-center gap-1">
+                        {isQueued ? (
                             <span className="rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">
-                                {t("canvas.taskCenter.taskPending")} #{snapshot.queuePosition || 1}
+                                {t("canvas.taskCenter.taskQueued")} #{snapshot.queuePosition || 1}
+                            </span>
+                        ) : null}
+
+                        {isPending ? (
+                            <span className="flex items-center gap-1 rounded bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium text-sky-600 dark:text-sky-400">
+                                <Loader2 className="size-2.5 animate-spin" />
+                                <span>{t("canvas.taskCenter.taskPending")}</span>
                             </span>
                         ) : null}
 
@@ -214,12 +330,12 @@ export function CanvasTaskCenter({ onLocateNode, onRetryTask, onCancelTask, onCa
                         ) : null}
 
                         {/* 操作动作 */}
-                        <Tooltip title={t("canvas.taskCenter.locateNode")}>
+                        <Tooltip title={isOtherProject ? t("canvas.taskCenter.jumpToProject") : t("canvas.taskCenter.locateNode")}>
                             <button
                                 type="button"
                                 onClick={(e) => {
                                     e.stopPropagation();
-                                    onLocateNode?.(item.nodeId);
+                                    handleLocate(item);
                                 }}
                                 className="grid size-6 place-items-center rounded-md transition hover:bg-black/5 dark:hover:bg-white/10"
                                 style={{ color: theme.node.text }}
@@ -228,7 +344,7 @@ export function CanvasTaskCenter({ onLocateNode, onRetryTask, onCancelTask, onCa
                             </button>
                         </Tooltip>
 
-                        {isPending || isRunning ? (
+                        {isQueued || isPending || isRunning ? (
                             <Tooltip title={t("canvas.taskCenter.cancelTask")}>
                                 <button
                                     type="button"
@@ -240,14 +356,11 @@ export function CanvasTaskCenter({ onLocateNode, onRetryTask, onCancelTask, onCa
                             </Tooltip>
                         ) : null}
 
-                        {isError && onRetryTask ? (
+                        {isError && (onRetryTask || item.payload) ? (
                             <Tooltip title={t("canvas.taskCenter.retryTask")}>
                                 <button
                                     type="button"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        onRetryTask(item);
-                                    }}
+                                    onClick={(e) => void handleRetrySingle(item, e)}
                                     className="grid size-6 place-items-center rounded-md text-blue-500 transition hover:bg-blue-500/10"
                                 >
                                     <RotateCw className="size-3" />
@@ -343,7 +456,7 @@ export function CanvasTaskCenter({ onLocateNode, onRetryTask, onCancelTask, onCa
     };
 
     const popoverContent = (
-        <div className="w-[360px] space-y-2 py-0.5" style={{ color: theme.node.text }}>
+        <div className="w-[380px] space-y-2 py-0.5" style={{ color: theme.node.text }}>
             {/* Header 行 */}
             <div className="flex items-center justify-between border-b pb-2" style={{ borderColor: theme.node.stroke }}>
                 <div className="flex items-center gap-2">
@@ -382,6 +495,89 @@ export function CanvasTaskCenter({ onLocateNode, onRetryTask, onCancelTask, onCa
                 </div>
             </div>
 
+            {/* 按 Compute Host 显示串行队列与暂停控制 */}
+            {hostEntries.length > 0 ? (
+                <div className="space-y-1.5">
+                    {hostEntries.map((host) => (
+                        <div
+                            key={host.hostUrl}
+                            className="flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-[11px]"
+                            style={{
+                                borderColor: host.paused ? "rgba(245, 158, 11, 0.45)" : theme.node.stroke,
+                                background: host.paused
+                                    ? "rgba(245, 158, 11, 0.08)"
+                                    : theme.mode === "dark"
+                                      ? "rgba(255,255,255,0.02)"
+                                      : "rgba(0,0,0,0.015)",
+                            }}
+                        >
+                            <div className="flex min-w-0 items-center gap-1.5">
+                                {host.paused ? (
+                                    <AlertTriangle className="size-3.5 shrink-0 text-amber-500" />
+                                ) : (
+                                    <Server className="size-3.5 shrink-0 opacity-60" />
+                                )}
+                                <div className="min-w-0">
+                                    <div className="truncate font-medium">
+                                        {host.label} · {host.inFlightCount} 运行 / {host.queuedCount} 排队
+                                    </div>
+                                    {host.paused ? (
+                                        <div className="truncate text-[10px] text-amber-600 dark:text-amber-400">
+                                            {host.pauseReason === "network"
+                                                ? t("canvas.taskCenter.hostPausedNetwork")
+                                                : t("canvas.taskCenter.hostPausedManual")}
+                                            {host.pauseMessage ? ` (${host.pauseMessage})` : ""}
+                                        </div>
+                                    ) : null}
+                                </div>
+                            </div>
+
+                            <div className="flex shrink-0 items-center gap-1">
+                                {host.paused ? (
+                                    <Tooltip title={t("canvas.taskCenter.resumeHost")}>
+                                        <button
+                                            type="button"
+                                            data-testid="resume-host-btn"
+                                            onClick={() => void taskEngine.resumeHost(host.hostUrl)}
+                                            className="flex h-6 items-center gap-1 rounded px-1.5 text-[10px] font-medium text-blue-600 transition hover:bg-black/5 dark:text-blue-400 dark:hover:bg-white/10"
+                                        >
+                                            <Play className="size-3" />
+                                            <span>{t("canvas.taskCenter.resumeHost")}</span>
+                                        </button>
+                                    </Tooltip>
+                                ) : host.queuedCount > 0 ? (
+                                    <Tooltip title={t("canvas.taskCenter.pauseHost")}>
+                                        <button
+                                            type="button"
+                                            data-testid="pause-host-btn"
+                                            onClick={() => taskEngine.pauseHost(host.hostUrl)}
+                                            className="flex h-6 items-center gap-1 rounded px-1.5 text-[10px] font-medium opacity-75 transition hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
+                                        >
+                                            <Pause className="size-3" />
+                                            <span>{t("canvas.taskCenter.pauseHost")}</span>
+                                        </button>
+                                    </Tooltip>
+                                ) : null}
+
+                                {host.queuedCount > 0 ? (
+                                    <Tooltip title={t("canvas.taskCenter.clearQueued")}>
+                                        <button
+                                            type="button"
+                                            data-testid="clear-queued-btn"
+                                            onClick={() => taskEngine.clearQueuedTasksForHost(host.hostUrl)}
+                                            className="flex h-6 items-center gap-1 rounded px-1.5 text-[10px] font-medium text-red-500 transition hover:bg-red-500/10"
+                                        >
+                                            <Trash2 className="size-3" />
+                                            <span>{t("canvas.taskCenter.clearQueued")}</span>
+                                        </button>
+                                    </Tooltip>
+                                ) : null}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            ) : null}
+
             {/* 双 Tabs 分组 */}
             <Tabs
                 activeKey={activeTab}
@@ -396,7 +592,7 @@ export function CanvasTaskCenter({ onLocateNode, onRetryTask, onCancelTask, onCa
                             <div className="max-h-[360px] space-y-2 overflow-y-auto pr-0.5">
                                 {activeList.length === 0 ? (
                                     <div
-                                        className="flex flex-col items-center justify-center py-10 gap-2"
+                                        className="flex flex-col items-center justify-center gap-2 py-10"
                                         style={{ color: theme.node.text, opacity: 0.5 }}
                                     >
                                         <ListTodo className="size-8 opacity-40" />
@@ -415,7 +611,7 @@ export function CanvasTaskCenter({ onLocateNode, onRetryTask, onCancelTask, onCa
                             <div className="max-h-[360px] space-y-2 overflow-y-auto pr-0.5">
                                 {completedList.length === 0 ? (
                                     <div
-                                        className="flex flex-col items-center justify-center py-10 gap-2"
+                                        className="flex flex-col items-center justify-center gap-2 py-10"
                                         style={{ color: theme.node.text, opacity: 0.5 }}
                                     >
                                         <CheckCircle2 className="size-8 opacity-40" />
@@ -435,7 +631,6 @@ export function CanvasTaskCenter({ onLocateNode, onRetryTask, onCancelTask, onCa
     const handleOpenChange = (open: boolean) => {
         setPopoverOpen(open);
         if (open) {
-            // 如果进行中为空但历史已完成/错误有记录，自动切到已完成 tab 让用户一目了然
             if (summary.activeCount === 0 && completedList.length > 0) {
                 setActiveTab("completed");
             } else if (summary.activeCount > 0) {
@@ -461,12 +656,14 @@ export function CanvasTaskCenter({ onLocateNode, onRetryTask, onCancelTask, onCa
             >
                 {/* 动态状态指示灯 */}
                 <span className="relative flex size-2 shrink-0">
-                    {summary.runningCount > 0 ? (
+                    {summary.pausedHostCount > 0 ? (
+                        <span className="relative inline-flex size-2 rounded-full bg-amber-500" />
+                    ) : summary.runningCount > 0 ? (
                         <>
                             <span className="absolute inline-flex size-full animate-ping rounded-full bg-blue-400 opacity-75" />
                             <span className="relative inline-flex size-2 rounded-full bg-blue-500" />
                         </>
-                    ) : summary.pendingCount > 0 ? (
+                    ) : waitingCount > 0 ? (
                         <>
                             <span className="absolute inline-flex size-full animate-ping rounded-full bg-amber-400 opacity-75" />
                             <span className="relative inline-flex size-2 rounded-full bg-amber-500" />
@@ -477,7 +674,7 @@ export function CanvasTaskCenter({ onLocateNode, onRetryTask, onCancelTask, onCa
                         <ListTodo className="size-3.5 opacity-60" />
                     )}
                 </span>
-                <span className="max-w-[160px] truncate opacity-90">{buttonText}</span>
+                <span className="max-w-[180px] truncate opacity-90">{buttonText}</span>
             </button>
         </Popover>
     );

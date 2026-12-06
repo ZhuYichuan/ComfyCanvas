@@ -36,6 +36,8 @@ export function CanvasTopBar({
     compactAgentStatus,
     onToggleAgent,
     onLocateNode,
+    onLocateTask,
+    currentProjectId,
     onRetryTask,
     onCancelTask,
     onCancelAll,
@@ -63,6 +65,8 @@ export function CanvasTopBar({
     compactAgentStatus: { connected: boolean; enabled: boolean; activity: string };
     onToggleAgent: () => void;
     onLocateNode?: (nodeId: string) => void;
+    onLocateTask?: (record: TaskItemRecord) => void;
+    currentProjectId?: string;
     onRetryTask?: (record: TaskItemRecord) => void;
     onCancelTask?: (nodeId: string) => void;
     onCancelAll?: () => void;
@@ -155,7 +159,9 @@ export function CanvasTopBar({
                 <div className="pointer-events-auto flex items-center gap-1.5">
                     <CanvasComfyuiMonitor />
                     <CanvasTaskCenter
+                        currentProjectId={currentProjectId}
                         onLocateNode={onLocateNode}
+                        onLocateTask={onLocateTask}
                         onRetryTask={onRetryTask}
                         onCancelTask={onCancelTask}
                         onCancelAll={onCancelAll}

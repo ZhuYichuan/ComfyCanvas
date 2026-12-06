@@ -15,7 +15,7 @@ import type { CanvasResourceReference } from "@/lib/canvas/canvas-resource-refer
 import { CanvasVideoPlayer } from "./canvas-video-player";
 import { useTranslation } from "react-i18next";
 import { formatNodeLoadingText, formatProgressCaption } from "@/lib/canvas/canvas-generation-helpers";
-import { useTaskStatus } from "@/stores/canvas/use-task-store";
+import { useNodeTasks, useTaskStatus } from "@/stores/canvas/use-task-store";
 import { CanvasGenerationError } from "./canvas-generation-error";
 
 type ResizeCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
@@ -650,8 +650,9 @@ function LoadingContent({ theme, node }: Pick<NodeContentRendererProps, "theme">
     const effectiveMeta = taskStatus
         ? {
               ...node?.metadata,
+              phase: taskStatus.phase,
               progressPct: taskStatus.progressPct ?? node?.metadata?.progressPct,
-              queuePosition: taskStatus.queuePosition ?? node?.metadata?.queuePosition,
+              queuePosition: taskStatus.phase === "queued" ? (taskStatus.queuePosition ?? node?.metadata?.queuePosition) : undefined,
               networkRetryText: taskStatus.networkRetry?.message ?? node?.metadata?.networkRetryText,
               progressNodeClassType: taskStatus.progressNode?.classType ?? node?.metadata?.progressNodeClassType,
               progressNodeStep: taskStatus.progressNode?.step ?? node?.metadata?.progressNodeStep,
@@ -945,7 +946,7 @@ function ImageContent({
                         className={`pointer-events-none block h-full w-full select-none ${node.metadata?.freeResize ? "object-fill" : "object-contain"}`}
                     />
                 ) : (
-                    <ImageSlotStatus image={primaryImage} />
+                    <ImageSlotStatus nodeId={node.id} image={primaryImage} />
                 )}
             </div>
             {isBatchRoot ? (
@@ -1007,7 +1008,7 @@ function ExpandedImageCard({ node, image, index, onView, onSetPrimary, onDuplica
                 onView();
             }}
         >
-            {image.content ? <img src={image.content} alt={node.title} draggable={false} className="pointer-events-none h-full w-full select-none object-contain" /> : <ImageSlotStatus image={image} />}
+            {image.content ? <img src={image.content} alt={node.title} draggable={false} className="pointer-events-none h-full w-full select-none object-contain" /> : <ImageSlotStatus nodeId={node.id} image={image} />}
             {image.content ? (
                 <div className="absolute inset-x-2 top-2 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto">
                     <button type="button" className="flex h-8 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg border px-1.5 text-[10px] font-medium shadow-[0_6px_18px_rgba(15,23,42,.16)] backdrop-blur-md transition hover:scale-[1.02]" style={{ background: theme.toolbar.panel, borderColor: theme.toolbar.border, color: theme.toolbar.activeText }} title={t("common.download")} onClick={(event) => (event.stopPropagation(), onDownload())}>
@@ -1028,12 +1029,28 @@ function ExpandedImageCard({ node, image, index, onView, onSetPrimary, onDuplica
     );
 }
 
-function ImageSlotStatus({ image }: { image?: CanvasNodeImage }) {
+function ImageSlotStatus({ nodeId, image }: { nodeId?: string; image?: CanvasNodeImage }) {
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const { t } = useTranslation();
+    const nodeTasks = useNodeTasks(nodeId || "");
+    const slotTask = image
+        ? nodeTasks.find((rec) => rec.slotId === image.id || rec.taskId === image.jobId)?.snapshot
+        : undefined;
+    const mergedImage = slotTask
+        ? {
+              ...image,
+              phase: slotTask.phase,
+              progressPct: slotTask.progressPct ?? image?.progressPct,
+              queuePosition: slotTask.phase === "queued" ? (slotTask.queuePosition ?? image?.queuePosition) : undefined,
+              networkRetryText: slotTask.networkRetry?.message ?? image?.networkRetryText,
+              progressNodeClassType: slotTask.progressNode?.classType ?? image?.progressNodeClassType,
+              progressNodeStep: slotTask.progressNode?.step ?? image?.progressNodeStep,
+              progressNodeSteps: slotTask.progressNode?.steps ?? image?.progressNodeSteps,
+          }
+        : image;
     const failed = image?.status === "error";
     const loading = image?.status === "loading";
-    const loadingText = formatNodeLoadingText(image);
+    const loadingText = formatNodeLoadingText(mergedImage);
 
     return (
         <div className="flex h-full w-full flex-col items-center justify-center gap-3 px-6 text-center" style={{ background: theme.node.fill, color: failed ? theme.node.text : theme.node.activeStroke }}>
@@ -1042,7 +1059,7 @@ function ImageSlotStatus({ image }: { image?: CanvasNodeImage }) {
             ) : loading ? (
                 <>
                     <div className="size-10 animate-spin rounded-full border-2" style={{ borderColor: theme.node.stroke, borderTopColor: theme.node.activeStroke }} />
-                    <GenerationProgress theme={theme} pct={image?.progressPct} caption={formatProgressCaption(image)} />
+                    <GenerationProgress theme={theme} pct={mergedImage?.progressPct} caption={formatProgressCaption(mergedImage)} />
                     <span className="text-[10px] tracking-[0.2em]">{loadingText}</span>
                 </>
             ) : (

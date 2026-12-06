@@ -1137,8 +1137,16 @@ export default {
             "taskSuccess": "Success",
             "taskFailed": "Failed",
             "taskCancelled": "Cancelled",
-            "taskPending": "Queued...",
-            "taskRunning": "Generating..."
+            "taskQueued": "Queued",
+            "taskPending": "Dispatching...",
+            "taskRunning": "Generating...",
+            "hostPausedNetwork": "Host offline (paused)",
+            "hostPausedManual": "Paused manually",
+            "pauseHost": "Pause",
+            "resumeHost": "Resume",
+            "clearQueued": "Clear queued",
+            "fromOtherProject": "Other canvas",
+            "jumpToProject": "Open canvas & locate"
         },
         "monitor": {
             "buttonTitle": "Click to view hardware stats and switch ComfyUI hosts",

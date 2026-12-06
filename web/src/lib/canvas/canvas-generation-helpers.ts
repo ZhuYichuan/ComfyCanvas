@@ -351,12 +351,15 @@ type ProgressMeta = {
  * 计算节点加载中文案（优先级：重连提示 > 排队位次 > 常规生成中）。
  * 进度本身由进度条呈现，不进这里，避免同一屏出现两套进度表达。
  */
-export function formatNodeLoadingText(meta?: { queuePosition?: number; networkRetryText?: string } & ProgressMeta): string {
+export function formatNodeLoadingText(meta?: { phase?: string; queuePosition?: number; networkRetryText?: string } & ProgressMeta): string {
     if (meta?.networkRetryText) {
         return meta.networkRetryText;
     }
     if (typeof meta?.queuePosition === "number" && meta.queuePosition > 0) {
         return `排队中 (第 ${meta.queuePosition} 位)`;
+    }
+    if (meta?.phase === "pending") {
+        return "等待算力...";
     }
     return i18n.t("canvas.node.generating");
 }
