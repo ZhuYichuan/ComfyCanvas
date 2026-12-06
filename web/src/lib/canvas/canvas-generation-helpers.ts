@@ -408,38 +408,51 @@ export function countInterruptedTasks(nodes: CanvasNodeData[]): number {
     return count;
 }
 
-export function resetInterruptedGeneration(nodes: CanvasNodeData[]) {
+export function resetInterruptedGeneration(nodes: CanvasNodeData[], preservedTaskIds?: Set<string>) {
     return nodes.map((node) => {
-        const hasInterruptedImages = node.metadata?.images?.some(
-            (image) => image.status === "loading" || isInterruptedGenerationError(image.errorDetails),
-        );
-        const hasInterruptedTexts = node.metadata?.texts?.some(
-            (text) => text.status === "loading" || isInterruptedGenerationError(text.errorDetails),
-        );
-        const isInterrupted = node.metadata?.status === "loading" || isInterruptedGenerationError(node.metadata?.errorDetails) || hasInterruptedImages || hasInterruptedTexts;
+        const rootJobId = node.metadata?.jobId;
+        const rootPreserved = Boolean(rootJobId && preservedTaskIds?.has(rootJobId));
+        const hasInterruptedImages = node.metadata?.images?.some((image) => {
+            const slotJobId = image.jobId || rootJobId;
+            if (slotJobId && preservedTaskIds?.has(slotJobId)) return false;
+            return image.status === "loading" || isInterruptedGenerationError(image.errorDetails);
+        });
+        const hasInterruptedTexts = node.metadata?.texts?.some((text) => {
+            const slotJobId = text.jobId || rootJobId;
+            if (slotJobId && preservedTaskIds?.has(slotJobId)) return false;
+            return text.status === "loading" || isInterruptedGenerationError(text.errorDetails);
+        });
+        const isRootInterrupted =
+            !rootPreserved &&
+            (node.metadata?.status === "loading" || isInterruptedGenerationError(node.metadata?.errorDetails));
+        const isInterrupted = isRootInterrupted || hasInterruptedImages || hasInterruptedTexts;
         if (isInterrupted) {
-            const rootJobId = node.metadata?.jobId;
             return {
                 ...node,
                 metadata: {
                     ...node.metadata,
-                    status: "error" as const,
-                    errorDetails: i18n.t("canvas.generation.interrupted"),
-                    images: node.metadata.images?.map((image) =>
-                        image.status === "loading" || isInterruptedGenerationError(image.errorDetails)
+                    ...(isRootInterrupted
+                        ? { status: "error" as const, errorDetails: i18n.t("canvas.generation.interrupted") }
+                        : {}),
+                    images: node.metadata.images?.map((image) => {
+                        const slotJobId = image.jobId || rootJobId;
+                        if (slotJobId && preservedTaskIds?.has(slotJobId)) return image;
+                        return image.status === "loading" || isInterruptedGenerationError(image.errorDetails)
                             ? {
                                   ...image,
                                   status: "error" as const,
                                   errorDetails: i18n.t("canvas.generation.interrupted"),
-                                  ...(image.jobId || rootJobId ? { jobId: image.jobId || rootJobId } : {}),
+                                  ...(slotJobId ? { jobId: slotJobId } : {}),
                               }
-                            : image,
-                    ),
-                    texts: node.metadata.texts?.map((text) =>
-                        text.status === "loading" || isInterruptedGenerationError(text.errorDetails)
+                            : image;
+                    }),
+                    texts: node.metadata.texts?.map((text) => {
+                        const slotJobId = text.jobId || rootJobId;
+                        if (slotJobId && preservedTaskIds?.has(slotJobId)) return text;
+                        return text.status === "loading" || isInterruptedGenerationError(text.errorDetails)
                             ? { ...text, status: "error" as const, errorDetails: i18n.t("canvas.generation.interrupted") }
-                            : text,
-                    ),
+                            : text;
+                    }),
                 },
             };
         }
