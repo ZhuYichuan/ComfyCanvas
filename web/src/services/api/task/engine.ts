@@ -22,6 +22,7 @@ import {
 } from "./types";
 import { isTerminalPhase, isUnsettledPhase, useTaskStore, type TaskItemRecord } from "@/stores/canvas/use-task-store";
 import { resumeTask } from "./resume";
+import { getCrossTabCoordinator } from "./cross-tab";
 import { uploadImage } from "@/services/image-storage";
 import { uploadMediaFile } from "@/services/file-storage";
 import { JOB_TIMEOUT_MS } from "../comfyui";
@@ -178,6 +179,7 @@ export class TaskEngine {
 
         const record = useTaskStore.getState().getTaskRecord(taskId)!;
         options?.onProgress?.(record.snapshot);
+        getCrossTabCoordinator().broadcastStoreUpdate();
 
         // 若外部 signal 在入队后立刻中止，则级联取消
         if (options?.signal) {
@@ -343,7 +345,7 @@ export class TaskEngine {
     }
 
     /**
-     * 核心按物理 Compute Host 串行调度泵 (concurrency = 1 per hostUrl)
+     * 核心按物理 Compute Host 串行调度泵 (concurrency = 1 per hostUrl, 跨标签页互斥)
      */
     async pumpHost(hostUrl: string): Promise<void> {
         const normalizedHost = normalizeComputeHostUrl(hostUrl);
@@ -352,27 +354,30 @@ export class TaskEngine {
 
         this.activeHostPumps.add(normalizedHost);
         try {
-            while (true) {
-                const store = useTaskStore.getState();
-                // 1. 主机暂停时停止派发
-                if (store.hostQueues[normalizedHost]?.paused) {
-                    break;
-                }
+            await getCrossTabCoordinator().withHostLock(normalizedHost, async () => {
+                while (true) {
+                    const store = useTaskStore.getState();
+                    // 1. 主机暂停时停止派发
+                    if (store.hostQueues[normalizedHost]?.paused) {
+                        break;
+                    }
 
-                // 2. 同一主机若已有正在执行的远端任务，严禁再发第二个
-                const inFlight = store.getInFlightTaskForHost(normalizedHost);
-                if (inFlight) {
-                    break;
-                }
+                    // 2. 同一主机若已有正在执行的远端任务，严禁再发第二个
+                    const inFlight = store.getInFlightTaskForHost(normalizedHost);
+                    if (inFlight) {
+                        break;
+                    }
 
-                // 3. 取该主机 FIFO 队首待派发任务
-                const nextTask = store.getNextQueuedTaskForHost(normalizedHost);
-                if (!nextTask) {
-                    break;
-                }
+                    // 3. 取该主机 FIFO 队首待派发任务
+                    const nextTask = store.getNextQueuedTaskForHost(normalizedHost);
+                    if (!nextTask) {
+                        break;
+                    }
 
-                await this.executeQueuedTask(nextTask, normalizedHost);
-            }
+                    await this.executeQueuedTask(nextTask, normalizedHost);
+                    getCrossTabCoordinator().broadcastStoreUpdate();
+                }
+            });
         } finally {
             this.activeHostPumps.delete(normalizedHost);
         }
