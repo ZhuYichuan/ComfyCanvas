@@ -25,7 +25,6 @@ import {
     LIGHTCC_API_KEY_GUIDE_URL,
     LIGHTCC_BILLING_LABELS,
     LIGHTCC_OFFICIAL_IMAGE_ID,
-    LIGHTCC_OFFICIAL_IMAGE_URL,
     type LightccApplication,
     type LightccAvailableGpu,
     type LightccBillingMode,
@@ -494,7 +493,7 @@ export function LightccChannelPanel() {
                         </>
                     ) : (
                         <a
-                            href={LIGHTCC_OFFICIAL_IMAGE_URL}
+                            href={LIGHTCC_API_KEY_GUIDE_URL}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 text-xs text-blue-500 hover:underline"

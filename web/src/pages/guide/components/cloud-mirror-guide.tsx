@@ -15,7 +15,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 
 import { checkComfyuiConnection } from "@/services/api/comfyui";
-import { LIGHTCC_API_KEY_GUIDE_URL, LIGHTCC_OFFICIAL_IMAGE_URL } from "@/services/api/lightcc";
+import { LIGHTCC_API_KEY_GUIDE_URL } from "@/services/api/lightcc";
 import { useConfigStore } from "@/stores/use-config-store";
 import { isLightccManagedChannel, useLightccStore } from "@/stores/use-lightcc-store";
 import { useOnboardingTourStore } from "@/stores/use-onboarding-tour-store";
@@ -283,86 +283,59 @@ export function CloudMirrorGuide({
                         </span>
                     </div>
 
-                    <div className="space-y-4">
-                        <div data-tour="guide-lightcc-key-steps" className="grid gap-4 md:grid-cols-2">
-                            <div className="rounded-lg border border-stone-200 p-4 dark:border-stone-800">
-                                <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
-                                    <span className="flex size-5 items-center justify-center rounded-full bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900">
-                                        1
-                                    </span>
-                                    通过邀请链接注册 / 登录
-                                </div>
-                                <p className="text-xs leading-5 text-stone-500">
-                                    点击下方专属邀请链接注册或登录 LightCC 账号，立享新人 3 元体验券（免费体验 5090 1 小时）与首充 50 送 10 元。
-                                </p>
-                                <div className="mt-3">
-                                    <a
-                                        href={LIGHTCC_OFFICIAL_IMAGE_URL}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium !text-white transition hover:bg-blue-500"
-                                    >
-                                        <span>邀请链接注册 / 登录</span>
-                                        <ExternalLink className="size-3" />
-                                    </a>
-                                </div>
+                    <div className="grid gap-4 md:grid-cols-3">
+                        <div data-tour="guide-lightcc-key-steps" className="rounded-lg border border-stone-200 p-4 dark:border-stone-800">
+                            <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
+                                <span className="flex size-5 items-center justify-center rounded-full bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900">
+                                    1
+                                </span>
+                                注册登录并复制 API Key
                             </div>
-
-                            <div className="rounded-lg border border-stone-200 p-4 dark:border-stone-800">
-                                <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
-                                    <span className="flex size-5 items-center justify-center rounded-full bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900">
-                                        2
-                                    </span>
-                                    打开 API 开放平台复制 Key
-                                </div>
-                                <p className="text-xs leading-5 text-stone-500">
-                                    登录后点击打开「API 开放平台」（若未登录会自动跳转登录页，登录后自动回到该页），点击 <code className="font-mono">apiKey</code> 右侧复制按钮获取密钥。
-                                </p>
-                                <div className="mt-2.5">
-                                    <a
-                                        href={LIGHTCC_API_KEY_GUIDE_URL}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="inline-flex items-center gap-1 rounded-md border border-stone-200 px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-100 dark:border-stone-700 dark:text-stone-200 dark:hover:bg-stone-800"
-                                    >
-                                        <span>打开 API 开放平台复制 Key</span>
-                                        <ExternalLink className="size-3" />
-                                    </a>
-                                </div>
-                                <div className="mt-2.5 max-w-sm">
-                                    <Image
-                                        src="/images/guide/lightcc-api-key.png"
-                                        alt="LightCC API 开放平台获取 apiKey 示例"
-                                        className="rounded border border-stone-200 dark:border-stone-800"
-                                    />
-                                </div>
+                            <p className="text-xs leading-5 text-stone-500">
+                                点击下方专属邀请链接打开「API 开放平台」（未登录可直接在页内弹窗完成注册/登录，自动享新人 3 元体验券与首充 50 送 10 元），申请并点击 <code className="font-mono">apiKey</code> 右侧复制按钮获取密钥。
+                            </p>
+                            <div className="mt-2.5">
+                                <a
+                                    href={LIGHTCC_API_KEY_GUIDE_URL}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium !text-white transition hover:bg-blue-500"
+                                >
+                                    <span>打开 API 开放平台（注册并复制 Key）</span>
+                                    <ExternalLink className="size-3" />
+                                </a>
+                            </div>
+                            <div className="mt-2.5">
+                                <Image
+                                    src="/images/guide/lightcc-api-key.png"
+                                    alt="LightCC API 开放平台获取 apiKey 示例"
+                                    className="rounded border border-stone-200 dark:border-stone-800"
+                                />
                             </div>
                         </div>
 
-                        <div className="grid gap-4 md:grid-cols-2">
-                            <div className="rounded-lg border border-stone-200 p-4 dark:border-stone-800">
-                                <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
-                                    <span className="flex size-5 items-center justify-center rounded-full bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900">
-                                        3
-                                    </span>
-                                    系统内自动绑机 / 建机
-                                </div>
-                                <p className="text-xs leading-5 text-stone-500">
-                                    在「配置 → 渠道」填入 Key 后可一键用官方镜像（ID: 75064）选卡开机或绑定已有实例，默认开启 2 小时定时关机并支持微信/支付宝充值。
-                                </p>
+                        <div className="rounded-lg border border-stone-200 p-4 dark:border-stone-800">
+                            <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
+                                <span className="flex size-5 items-center justify-center rounded-full bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900">
+                                    2
+                                </span>
+                                系统内自动绑机 / 建机
                             </div>
+                            <p className="text-xs leading-5 text-stone-500">
+                                在「配置 → 渠道」填入 Key 后可一键用官方镜像（ID: 75064）选卡开机或绑定已有实例，默认开启 2 小时定时关机并支持微信/支付宝充值。
+                            </p>
+                        </div>
 
-                            <div className="rounded-lg border border-stone-200 p-4 dark:border-stone-800">
-                                <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
-                                    <span className="flex size-5 items-center justify-center rounded-full bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900">
-                                        4
-                                    </span>
-                                    自动同步并进入画布
-                                </div>
-                                <p className="text-xs leading-5 text-stone-500">
-                                    实例就绪后自动回写 ComfyUI 访问地址，画布顶部实时显示余额与一键关机入口，直接选模型开画。
-                                </p>
+                        <div className="rounded-lg border border-stone-200 p-4 dark:border-stone-800">
+                            <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
+                                <span className="flex size-5 items-center justify-center rounded-full bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900">
+                                    3
+                                </span>
+                                自动同步并进入画布
                             </div>
+                            <p className="text-xs leading-5 text-stone-500">
+                                实例就绪后自动回写 ComfyUI 访问地址，画布顶部实时显示余额与一键关机入口，直接选模型开画。
+                            </p>
                         </div>
                     </div>
 

@@ -114,7 +114,7 @@ export function OnboardingTourHost() {
             {
                 title: "第 3 步：注册并复制 API Key",
                 description:
-                    "先点击第 1 步邀请链接注册/登录，再点第 2 步打开 API 开放平台复制您的 apiKey（下方附有获取位置截图）。",
+                    "点击此卡片按钮打开带邀请福利的 API 开放平台，页内完成注册/登录后即可申请并复制您的 apiKey（附有位置示例图）。",
                 target: () => targetEl as HTMLElement,
                 prevButtonProps: { children: "上一步" },
                 nextButtonProps: { children: "下一步" },
