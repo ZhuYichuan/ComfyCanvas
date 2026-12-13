@@ -1,7 +1,7 @@
 export const LIGHTCC_API_BASE_URL = "https://api.lightcc.cloud";
 export const LIGHTCC_OFFICIAL_IMAGE_ID = 75064;
 export const LIGHTCC_OFFICIAL_IMAGE_URL = "https://lightcc.cloud/login?invitationCode=yKBHXCJF108947";
-export const LIGHTCC_API_KEY_GUIDE_URL = "https://www.lightcc.cloud/APIOpen";
+export const LIGHTCC_API_KEY_GUIDE_URL = "https://www.lightcc.cloud/APIOpen?invitationCode=yKBHXCJF108947";
 
 export type LightccResponse<T> = {
     code: number;
