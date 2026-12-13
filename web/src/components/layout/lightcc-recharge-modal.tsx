@@ -102,6 +102,7 @@ export function LightccRechargeModal() {
     return (
         <Modal
             open={open}
+            zIndex={1100}
             title={
                 <div className="flex items-center gap-2">
                     <Wallet className="size-4" />

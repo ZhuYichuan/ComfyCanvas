@@ -1,5 +1,6 @@
-import { App, Button, Collapse, Dropdown, Image, Input, Modal, Radio, Select, Spin, Tag } from "antd";
+import { App, Button, Collapse, Dropdown, Image, Input, Modal, Select, Spin, Tag } from "antd";
 import {
+    AlertCircle,
     Clock,
     Cloud,
     ExternalLink,
@@ -52,6 +53,9 @@ function statusTagColor(status?: string | null): string {
 function CreateLightccInstanceModal({ open, onClose }: { open: boolean; onClose: () => void }) {
     const { message } = App.useApp();
     const apiKey = useLightccStore((s) => s.apiKey);
+    const balance = useLightccStore((s) => s.balance);
+    const refreshBalance = useLightccStore((s) => s.refreshBalance);
+    const setRechargeModalOpen = useLightccStore((s) => s.setRechargeModalOpen);
     const createAndBindInstance = useLightccStore((s) => s.createAndBindInstance);
 
     const [loadingMeta, setLoadingMeta] = useState(false);
@@ -74,6 +78,7 @@ function CreateLightccInstanceModal({ open, onClose }: { open: boolean; onClose:
             fetchLightccImageInfo(apiKey, selectedImageId).catch(() => null),
             fetchLightccAvailableGpus(apiKey, selectedImageId).catch(() => []),
             allImages.length === 0 ? fetchLightccImages(apiKey).catch(() => []) : Promise.resolve(allImages),
+            refreshBalance().catch(() => null),
         ])
             .then(([info, gpuList, images]) => {
                 if (cancelled) return;
@@ -125,7 +130,26 @@ function CreateLightccInstanceModal({ open, onClose }: { open: boolean; onClose:
         };
     }, [open, apiKey, currentGpuObj, billingMode]);
 
+    const isArrears = balance !== null && balance.balance < 0;
+    const availableFunds = balance ? balance.balance + balance.voucher : 0;
+    const estimatedCost = price?.actualPrice ?? 0;
+    const isInsufficient = Boolean(
+        balance !== null &&
+            (isArrears ||
+                (estimatedCost > 0 && availableFunds < estimatedCost && balance.hashrateBalance <= 0) ||
+                (availableFunds <= 0 && balance.hashrateBalance <= 0)),
+    );
+    const balanceWarning = isArrears
+        ? `当前账户已欠费（余额 ¥${balance!.balance.toFixed(2)}），请先充值补足欠费后再创建实例。`
+        : isInsufficient
+          ? `当前可用余额与代金券（¥${availableFunds.toFixed(2)}）不足以支付预估费用（¥${estimatedCost.toFixed(2)}），请先充值。`
+          : "";
+
     const handleCreate = async () => {
+        if (isInsufficient) {
+            message.warning(balanceWarning);
+            return;
+        }
         if (!currentGpuObj) {
             message.warning("请选择一个可用 GPU 型号");
             return;
@@ -168,9 +192,9 @@ function CreateLightccInstanceModal({ open, onClose }: { open: boolean; onClose:
             okText={creating ? "创建中..." : "确认创建并自动绑定"}
             cancelText="取消"
             confirmLoading={creating}
-            okButtonProps={{ disabled: !currentGpuObj || loadingMeta }}
+            okButtonProps={{ disabled: !currentGpuObj || loadingMeta || isInsufficient }}
             onOk={() => void handleCreate()}
-            width={520}
+            width={540}
             destroyOnHidden
         >
             {loadingMeta ? (
@@ -197,6 +221,7 @@ function CreateLightccInstanceModal({ open, onClose }: { open: boolean; onClose:
                                 {
                                     key: "switch-image",
                                     label: <span className="text-xs text-stone-500">切换其他镜像（可选）</span>,
+                                    styles: { header: { padding: "4px 0" }, body: { padding: "4px 0 0" } },
                                     children: (
                                         <Select
                                             className="w-full"
@@ -221,29 +246,37 @@ function CreateLightccInstanceModal({ open, onClose }: { open: boolean; onClose:
                     )}
 
                     <div>
-                        <div className="mb-1.5 text-xs font-medium text-stone-600 dark:text-stone-400">选择可用 GPU 卡型</div>
+                        <div className="mb-2 text-xs font-medium text-stone-600 dark:text-stone-400">选择可用 GPU 卡型</div>
                         {availableGpus.length === 0 ? (
                             <div className="rounded-md border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
                                 当前镜像暂无可用空卡，请稍后刷新或切换其他镜像。
                             </div>
                         ) : (
-                            <Radio.Group
-                                value={selectedGpu}
-                                onChange={(e) => setSelectedGpu(e.target.value)}
-                                className="grid w-full grid-cols-2 gap-2"
-                            >
+                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                                 {availableGpus.map((item) => {
                                     const key = `${item.gpu}::${item.gpuMemory}`;
+                                    const isSelected = selectedGpu === key;
                                     return (
-                                        <Radio.Button key={key} value={key} className="h-auto py-1.5 text-left">
-                                            <div className="flex items-center justify-between text-xs">
-                                                <span className="font-medium">{item.gpu}</span>
-                                                <span className="text-stone-500">{item.gpuMemory}G</span>
+                                        <button
+                                            key={key}
+                                            type="button"
+                                            onClick={() => setSelectedGpu(key)}
+                                            className={`rounded-lg border px-3 py-2 text-left transition ${
+                                                isSelected
+                                                    ? "border-blue-500 bg-blue-50/70 text-blue-700 ring-1 ring-blue-500/40 dark:bg-blue-950/40 dark:text-blue-300"
+                                                    : "border-stone-200 hover:border-stone-400 dark:border-stone-700 dark:hover:border-stone-500"
+                                            }`}
+                                        >
+                                            <div className="flex items-center justify-between gap-2 text-xs">
+                                                <span className="truncate font-medium">{item.gpu}</span>
+                                                <span className="shrink-0 rounded bg-black/5 px-1.5 py-0.5 text-[11px] text-stone-500 dark:bg-white/10 dark:text-stone-400">
+                                                    {item.gpuMemory}G
+                                                </span>
                                             </div>
-                                        </Radio.Button>
+                                        </button>
                                     );
                                 })}
-                            </Radio.Group>
+                            </div>
                         )}
                     </div>
 
@@ -274,22 +307,47 @@ function CreateLightccInstanceModal({ open, onClose }: { open: boolean; onClose:
                         </div>
                     </div>
 
-                    <div className="flex items-center justify-between rounded-lg bg-stone-50 px-3 py-2 text-xs dark:bg-stone-900/50">
-                        <span className="text-stone-500">预估单价</span>
-                        {loadingPrice ? (
-                            <Spin size="small" />
-                        ) : price ? (
-                            <span>
-                                <strong className="text-sm font-semibold">¥{price.actualPrice.toFixed(2)}</strong>
-                                <span className="text-stone-500"> / {billingMode === "0" ? "小时" : LIGHTCC_BILLING_LABELS[billingMode]}</span>
-                                {price.originalPrice > price.actualPrice && (
-                                    <span className="ml-1.5 text-stone-400 line-through">¥{price.originalPrice.toFixed(2)}</span>
-                                )}
-                            </span>
-                        ) : (
-                            <span className="text-stone-400">选择卡型后显示</span>
+                    <div className="space-y-2 rounded-lg bg-stone-50 px-3 py-2.5 text-xs dark:bg-stone-900/50">
+                        <div className="flex items-center justify-between">
+                            <span className="text-stone-500">预估单价</span>
+                            {loadingPrice ? (
+                                <Spin size="small" />
+                            ) : price ? (
+                                <span>
+                                    <strong className="text-sm font-semibold">¥{price.actualPrice.toFixed(2)}</strong>
+                                    <span className="text-stone-500"> / {billingMode === "0" ? "小时" : LIGHTCC_BILLING_LABELS[billingMode]}</span>
+                                    {price.originalPrice > price.actualPrice && (
+                                        <span className="ml-1.5 text-stone-400 line-through">¥{price.originalPrice.toFixed(2)}</span>
+                                    )}
+                                </span>
+                            ) : (
+                                <span className="text-stone-400">选择卡型后显示</span>
+                            )}
+                        </div>
+                        {balance !== null && (
+                            <div className="flex items-center justify-between border-t border-stone-200/70 pt-2 dark:border-stone-800">
+                                <span className="text-stone-500">当前账户余额</span>
+                                <span className="flex items-center gap-2">
+                                    <strong className={isArrears ? "text-red-500" : isInsufficient ? "text-amber-500" : "font-semibold"}>
+                                        ¥{balance.balance.toFixed(2)}
+                                    </strong>
+                                    {balance.voucher > 0 && <span className="text-stone-500">（代金券 ¥{balance.voucher.toFixed(2)}）</span>}
+                                </span>
+                            </div>
                         )}
                     </div>
+
+                    {isInsufficient && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50/70 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+                            <div className="flex min-w-0 flex-1 items-start gap-1.5">
+                                <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+                                <span>{balanceWarning}</span>
+                            </div>
+                            <Button size="small" type="primary" icon={<Wallet className="size-3.5" />} onClick={() => setRechargeModalOpen(true)}>
+                                立即充值
+                            </Button>
+                        </div>
+                    )}
                 </div>
             )}
         </Modal>
@@ -492,8 +550,12 @@ export function LightccChannelPanel() {
                 <div className="mt-3 space-y-3">
                     {balance && (
                         <div className="flex flex-wrap items-center gap-4 rounded-md bg-stone-50 px-3 py-2 text-xs dark:bg-stone-900/40">
-                            <span>
-                                可用余额：<strong className="text-sm font-semibold">¥{balance.balance.toFixed(2)}</strong>
+                            <span className="inline-flex items-center gap-1.5">
+                                可用余额：
+                                <strong className={`text-sm font-semibold ${balance.balance < 0 ? "text-red-500" : ""}`}>
+                                    ¥{balance.balance.toFixed(2)}
+                                </strong>
+                                {balance.balance < 0 && <Tag color="error" className="m-0 text-[11px]">已欠费</Tag>}
                             </span>
                             <span className="text-stone-500">代金券：¥{balance.voucher.toFixed(2)}</span>
                             <span className="text-stone-500">算力点：{balance.hashrateBalance}</span>
