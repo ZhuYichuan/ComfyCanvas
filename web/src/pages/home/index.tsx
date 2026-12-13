@@ -4,7 +4,7 @@ import { App, Button, Image, Tag } from "antd";
 import { useNavigate } from "react-router-dom";
 import { Trans, useTranslation } from "react-i18next";
 
-import { useConfigStore } from "@/stores/use-config-store";
+import { fetchPrompts, type Prompt } from "@/services/api/prompts";
 import { useOnboardingTourStore } from "@/stores/use-onboarding-tour-store";
 import { navigationTools } from "@/constant/navigation-tools";
 import i18n from "@/i18n";
