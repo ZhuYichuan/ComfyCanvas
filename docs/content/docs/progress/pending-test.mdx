@@ -7,6 +7,11 @@ description: Implemented changes that still need manual verification
 
 The current release needs manual verification in these areas:
 
+- 首页至使用手册跨页聚光灯新手漫游（Onboarding Tour）验证：
+  - 首次零配置首页触发：清空本地 `localStorage` 且未配置 LightCC、AutoDL 或自定义远程渠道后访问首页 `/`，确认弹出深色半透明聚光灯遮罩高亮「使用手册」按钮；已配置好算力或已点击跳过/完成的用户访问首页不自动触发；
+  - 跨页接力与无重叠弹窗：点击聚光灯的「前往使用手册」或直接点击高亮的「使用手册」按钮，确认自动跳转 `/guide` 且不弹出 `GuideOnboardingModal` 遮挡，直接对齐「云端镜像 → LightCC 光算云」并依次高亮 LightCC 卡片、邀请注册与复制 Key 两步卡片、以及「打开 LightCC 渠道面板」按钮；
+  - 前后切换与收尾闭环：在第 2 步点击「返回首页」确认回到 `/` 第 1 步；在第 4 步直接点击高亮的「打开 LightCC 渠道面板」按钮或点击「完成引导」，确认漫游收起并持久化完成状态（刷新首页不再弹出）。
+
 - 使用手册（`/guide`）双模式、首次分流引导与云端双服务商接入验证：
   - 首次进入引导分流：清空本地存储后初次访问 `/guide`，确认自动弹出「选择你的算力方式」引导弹窗（云端镜像推荐 vs 本地配置），选择后记住偏好；点击页头「重新选择引导」可随时再次唤起；验证已配置 LightCC、AutoDL 或自定义局域网渠道的用户初次打开 `/guide` 时免弹窗直达对应模式；
   - 云端镜像双服务商（LightCC & AutoDL）：切换云端模式确认默认隐藏本地命令行启动噪音；在 LightCC 卡片验证系统内连接状态展示、点击「打开 API 开放平台获取 Key」直达 `https://www.lightcc.cloud/APIOpen`（未登录自动跳转登录页）与已脱敏的密钥获取引导截图可放大查看、快捷打开渠道面板/充值/进入画布按钮，以及展开「方式二：手动复制地址接入」查看 3 张可点击放大的截图；切换到 AutoDL 卡片验证 3 步截图指引及第 3 步粘贴 WebUI-6006 地址探测并幂等保存为默认渠道（再次粘贴新地址覆盖原渠道并保留工作流）；

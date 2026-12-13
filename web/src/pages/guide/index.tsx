@@ -35,6 +35,7 @@ import { createZip } from "@/lib/zip";
 import { useCopyText } from "@/hooks/use-copy-text";
 import { type ModelChannel, useConfigStore } from "@/stores/use-config-store";
 import { useLightccStore } from "@/stores/use-lightcc-store";
+import { useOnboardingTourStore } from "@/stores/use-onboarding-tour-store";
 import { CloudMirrorGuide, GuideOnboardingModal } from "./components/cloud-mirror-guide";
 import {
     readSavedGuideMode,
@@ -557,6 +558,7 @@ export default function GuidePage() {
 
     const config = useConfigStore((state) => state.config);
     const lightccApiKey = useLightccStore((state) => state.apiKey);
+    const tourActive = useOnboardingTourStore((state) => state.active);
     const initialGuideState = useMemo(
         () =>
             resolveInitialGuideState({
@@ -566,9 +568,18 @@ export default function GuidePage() {
             }),
         [],
     );
-    const [guideMode, setGuideMode] = useState<GuideMode>(initialGuideState.mode);
-    const [onboardingOpen, setOnboardingOpen] = useState<boolean>(initialGuideState.shouldShowOnboarding);
-    const [initialCloudProvider, setInitialCloudProvider] = useState<CloudProviderId>(initialGuideState.defaultCloudProvider);
+    const [guideMode, setGuideMode] = useState<GuideMode>(tourActive ? "cloud" : initialGuideState.mode);
+    const [onboardingOpen, setOnboardingOpen] = useState<boolean>(tourActive ? false : initialGuideState.shouldShowOnboarding);
+    const [initialCloudProvider, setInitialCloudProvider] = useState<CloudProviderId>(
+        tourActive ? "lightcc" : initialGuideState.defaultCloudProvider,
+    );
+
+    useEffect(() => {
+        if (!tourActive) return;
+        setGuideMode("cloud");
+        setInitialCloudProvider("lightcc");
+        setOnboardingOpen(false);
+    }, [tourActive]);
 
     const handleSelectGuideMode = (mode: GuideMode) => {
         setGuideMode(mode);
@@ -1698,7 +1709,7 @@ export default function GuidePage() {
                 )}
             </div>
             <GuideOnboardingModal
-                open={onboardingOpen}
+                open={onboardingOpen && !tourActive}
                 onSelect={handleSelectGuideMode}
                 onClose={() => setOnboardingOpen(false)}
             />
