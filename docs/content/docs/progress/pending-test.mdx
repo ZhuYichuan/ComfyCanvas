@@ -7,6 +7,11 @@ description: Implemented changes that still need manual verification
 
 The current release needs manual verification in these areas:
 
+- 首页 Structure Flow 背景动效验证：
+  - 深浅主题视觉渲染：分别在深色与浅色主题下访问首页 `/`，确认粒子穹顶动效（上方渐隐遮罩与持续旋转粒子）清晰可见且无过曝或不可见问题；
+  - 滚动固定与交互无阻断：向下滚动浏览提示词展示区时，确认粒子背景固定在底层视口不随正文滚动消失，Hero 按钮、引导聚光灯（`data-tour="home-guide-btn"`）及展示卡片点击预览均响应正常；
+  - 缩放与切页暂停：调整浏览器窗口大小或展开/收起右侧 Agent 面板，确认画布等比自适应不裁切变形；切换浏览器标签页再切回，确认动画自动暂停并平滑恢复，WebGL 不可用时不阻断页面加载。
+
 - 首页至使用手册跨页聚光灯新手漫游（Onboarding Tour）验证：
   - 首次零配置首页触发：清空本地 `localStorage` 且未配置 LightCC、AutoDL 或自定义远程渠道后访问首页 `/`，确认弹出深色半透明聚光灯遮罩高亮「使用手册」按钮；已配置好算力或已点击跳过/完成的用户访问首页不自动触发；
   - 跨页接力与无重叠弹窗：点击聚光灯的「前往使用手册」或直接点击高亮的「使用手册」按钮，确认自动跳转 `/guide` 且不弹出 `GuideOnboardingModal` 遮挡，直接对齐「云端镜像 → LightCC 光算云」并依次高亮 LightCC 卡片、邀请注册与复制 Key 两步卡片、以及「打开 LightCC 渠道面板」按钮；
