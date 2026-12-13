@@ -1,4 +1,4 @@
-import { App, Button, Collapse, Dropdown, Input, Modal, Radio, Select, Spin, Tag } from "antd";
+import { App, Button, Collapse, Dropdown, Image, Input, Modal, Radio, Select, Spin, Tag } from "antd";
 import {
     Clock,
     Cloud,
@@ -452,8 +452,9 @@ export function LightccChannelPanel() {
                 <div className="mt-3 space-y-2.5">
                     <div className="text-xs text-stone-500">
                         输入你的 LightCC API 密钥（仅保存在当前浏览器本地，直连 LightCC 平台），即可在系统内自动绑定 ComfyUI 机器、一键启停与扫码充值。
-                        <a href={LIGHTCC_API_KEY_GUIDE_URL} target="_blank" rel="noreferrer" className="ml-1 text-blue-500 hover:underline">
-                            前往 LightCC 安全设置获取密钥 →
+                        <a href={LIGHTCC_API_KEY_GUIDE_URL} target="_blank" rel="noreferrer" className="ml-1 inline-flex items-center gap-0.5 text-blue-500 hover:underline">
+                            <span>前往 API 开放平台获取密钥（未登录会自动跳转登录）</span>
+                            <ExternalLink className="size-3" />
                         </a>
                     </div>
                     <div className="flex gap-2">
@@ -468,6 +469,24 @@ export function LightccChannelPanel() {
                             验证并连接
                         </Button>
                     </div>
+                    <Collapse
+                        ghost
+                        size="small"
+                        items={[
+                            {
+                                key: "api-key-guide",
+                                label: <span className="text-xs text-stone-500">不知道在哪里复制密钥？点击查看引导截图</span>,
+                                children: (
+                                    <div className="space-y-2 pt-1 text-xs text-stone-500">
+                                        <div>在左侧导航进入「API开放平台」，点击页面中间 apiKey 右侧的复制图标即可（如下图示例）：</div>
+                                        <div className="max-w-md overflow-hidden rounded-md border border-stone-200 dark:border-stone-800">
+                                            <Image src="/images/guide/lightcc-api-key.png" alt="LightCC API 开放平台获取密钥位置示例" />
+                                        </div>
+                                    </div>
+                                ),
+                            },
+                        ]}
+                    />
                 </div>
             ) : (
                 <div className="mt-3 space-y-3">

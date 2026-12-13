@@ -293,12 +293,26 @@ export function CloudMirrorGuide({
                                 注册并获取 API Key
                             </div>
                             <p className="text-xs leading-5 text-stone-500">
-                                登录{" "}
-                                <a href={LIGHTCC_API_KEY_GUIDE_URL} target="_blank" rel="noreferrer" className="text-blue-500 hover:underline">
-                                    LightCC 控制台
-                                </a>
-                                ，进入「用户中心 → 安全设置」开通并复制 <code className="font-mono">X-Api-Key</code>。
+                                打开「LightCC API 开放平台」（若未登录会自动跳转登录页，登录后自动回到该页），点击 <code className="font-mono">apiKey</code> 右侧复制按钮获取密钥。
                             </p>
+                            <div className="mt-2">
+                                <a
+                                    href={LIGHTCC_API_KEY_GUIDE_URL}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 text-xs font-medium text-blue-500 hover:underline"
+                                >
+                                    <span>打开 API 开放平台获取 Key</span>
+                                    <ExternalLink className="size-3" />
+                                </a>
+                            </div>
+                            <div className="mt-2">
+                                <Image
+                                    src="/images/guide/lightcc-api-key.png"
+                                    alt="LightCC API 开放平台获取 apiKey 示例"
+                                    className="rounded border border-stone-200 dark:border-stone-800"
+                                />
+                            </div>
                         </div>
 
                         <div className="rounded-lg border border-stone-200 p-4 dark:border-stone-800">
