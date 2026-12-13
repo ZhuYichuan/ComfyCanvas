@@ -8,11 +8,14 @@ import {
     Check,
     CheckCircle2,
     ChevronDown,
+    Cloud,
+    Compass,
     Copy,
     Download,
     ExternalLink,
     FileCode,
     FolderTree,
+    HardDrive,
     HelpCircle,
     Info,
     Layers,
@@ -25,17 +28,26 @@ import {
     Video,
     Wrench,
 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { saveAs } from "file-saver";
 
 import { createZip } from "@/lib/zip";
 import { useCopyText } from "@/hooks/use-copy-text";
 import { type ModelChannel, useConfigStore } from "@/stores/use-config-store";
+import { useLightccStore } from "@/stores/use-lightcc-store";
+import { CloudMirrorGuide, GuideOnboardingModal } from "./components/cloud-mirror-guide";
+import {
+    readSavedGuideMode,
+    resolveInitialGuideState,
+    saveGuideMode,
+    type CloudProviderId,
+    type GuideMode,
+} from "./guide-onboarding";
 
 const CORS_FLAG = '--enable-cors-header "*"';
 const LAUNCH_CMD_EXAMPLE = 'python.exe main.py --listen 0.0.0.0 --enable-manager --enable-cors-header "*"';
 
-// 5 大通用基础必备扩展插件
+// 6 大通用基础必备扩展插件
 export const CORE_PLUGINS = [
     {
         name: "Comfyui-kktools",
@@ -71,6 +83,13 @@ export const CORE_PLUGINS = [
         url: "https://github.com/chflame163/ComfyUI_LayerStyle",
         desc: "图层样式合成与局部重绘遮罩 (Mask) 处理",
         usedBy: "局部编辑 (Inpaint) 工作流",
+    },
+    {
+        name: "comfyui-SelfLift",
+        repo: "facok/comfyui-SelfLift",
+        url: "https://github.com/facok/comfyui-SelfLift",
+        desc: "MiniMax H3 渐进式潜空间超分采样器 (SelfLiftH3Sampler)，打破显存瓶颈",
+        usedBy: "默认全能 / 首尾帧视频工作流 (SelfLift)",
     },
 ];
 
@@ -113,6 +132,7 @@ export const CLONE_CORE_PLUGINS_CMD = [
     "git clone https://github.com/M1kep/ComfyLiterals.git",
     "git clone https://github.com/whmc76/ComfyUI-UniversalToolkit.git",
     "git clone https://github.com/chflame163/ComfyUI_LayerStyle.git",
+    "git clone https://github.com/facok/comfyui-SelfLift.git",
 ].join("\n");
 
 export const CLONE_ADVANCED_PLUGINS_CMD = [
@@ -519,6 +539,7 @@ type ChannelProbeStatus = {
 export default function GuidePage() {
     const { t, i18n } = useTranslation();
     const isZh = i18n.resolvedLanguage === "zh-CN";
+    const navigate = useNavigate();
     const { message } = App.useApp();
     const copyText = useCopyText();
     const [downloadingZip, setDownloadingZip] = useState(false);
@@ -535,6 +556,29 @@ export default function GuidePage() {
     });
 
     const config = useConfigStore((state) => state.config);
+    const lightccApiKey = useLightccStore((state) => state.apiKey);
+    const initialGuideState = useMemo(
+        () =>
+            resolveInitialGuideState({
+                savedMode: readSavedGuideMode(),
+                hasLightccKey: Boolean(lightccApiKey.trim()),
+                channels: config.channels,
+            }),
+        [],
+    );
+    const [guideMode, setGuideMode] = useState<GuideMode>(initialGuideState.mode);
+    const [onboardingOpen, setOnboardingOpen] = useState<boolean>(initialGuideState.shouldShowOnboarding);
+    const [initialCloudProvider, setInitialCloudProvider] = useState<CloudProviderId>(initialGuideState.defaultCloudProvider);
+
+    const handleSelectGuideMode = (mode: GuideMode) => {
+        setGuideMode(mode);
+        saveGuideMode(mode);
+        if (mode === "cloud") {
+            setInitialCloudProvider(initialGuideState.defaultCloudProvider);
+        }
+        setOnboardingOpen(false);
+    };
+
     const comfyChannels = useMemo(() => {
         const list = config.channels.filter((c) => c.apiFormat === "comfyui" || c.comfyuiProxyUrl?.trim());
         return list.length > 0 ? list : config.channels;
@@ -726,7 +770,7 @@ export default function GuidePage() {
                 "==================================================",
                 "必备核心扩展插件清单：",
                 "==================================================",
-                "1. 通用必备 5 大基础插件（克隆至 custom_nodes/ 目录）：",
+                "1. 通用必备 6 大基础插件（克隆至 custom_nodes/ 目录）：",
                 ...CORE_PLUGINS.map((p, idx) => `   ${idx + 1}. ${p.name} (${p.url}) - ${p.desc} [${p.usedBy}]`),
                 "",
                 "   [一键克隆基础插件命令]：",
@@ -741,11 +785,11 @@ export default function GuidePage() {
                 "==================================================",
                 "环境与服务部署要点：",
                 "==================================================",
-                `1. {isZh ? "启动本地 ComfyUI" : "Launch ComfyUI"} 必须开启跨域：例如 \`${LAUNCH_CMD_EXAMPLE}\`；`,
+                `1. ${isZh ? "启动本地 ComfyUI" : "Launch ComfyUI"} 必须开启跨域：例如 \`${LAUNCH_CMD_EXAMPLE}\`；`,
                 "2. 音频生成 (MiniMax Music 03) 依赖 ComfyUI 核心版本 >= v0.31.0+；",
                 "3. 视频深度估计 (Video Depth Anything) 首次运行自动下载权重（约 111MB，国内可配置 HF_ENDPOINT=https://hf-mirror.com）；",
                 "4. 人脸精修 YOLO 权重请放置于 ComfyUI models/ultralytics/ 对应子目录；",
-                "5. 视频生成尺寸严格锁定在 0.2M~0.98M 的 9 档硬件对齐预设中（16:9 与 9:16 对称）；",
+                "5. 视频生成尺寸严格锁定在 0.4M~2.0M 的 12 档硬件对齐预设中（16:9 与 9:16 对称对调）；",
                 "6. 将 UI 工作流拖入 ComfyUI 点击 Queue Prompt 测试成功后，回到系统「设置 → 模型渠道」确认服务端口即可畅享创作！",
             ].join("\n");
 
@@ -766,38 +810,92 @@ export default function GuidePage() {
         return WORKFLOWS.filter((w) => w.category === activeCategory);
     }, [activeCategory]);
 
+    const hasOnlineChannel = Object.values(probeStatuses).some((item) => item.state === "online");
+
     return (
         <main className="h-full overflow-y-auto bg-background text-stone-950 dark:text-stone-100">
             <div className="mx-auto max-w-6xl px-6 py-8 pb-20">
                 {/* 顶部标题区 */}
-                <div className="mb-8 flex flex-col justify-between gap-4 border-b border-stone-200 pb-6 md:flex-row md:items-end dark:border-stone-800">
+                <div className="mb-6 flex flex-col justify-between gap-4 border-b border-stone-200 pb-6 md:flex-row md:items-end dark:border-stone-800">
                     <div>
                         <div className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-stone-100/70 px-3 py-1 text-xs text-stone-600 dark:border-stone-800 dark:bg-stone-900/70 dark:text-stone-400">
                             <Layers className="size-3.5" />
-                            <span>{isZh ? "本地自建 ComfyUI 原生 API 直连" : "Direct Native ComfyUI (8188) Connection"}</span>
+                            <span>{isZh ? "云端镜像直连 & 本地 ComfyUI 配置指南" : "Cloud Mirror & Local ComfyUI Guide"}</span>
                         </div>
-                        <h1 className="mt-3 text-2xl font-bold tracking-tight text-stone-950 sm:text-3xl dark:text-stone-100">{isZh ? "用户使用手册与工作流下载" : "User Guide & Workflow Downloads"}</h1>
+                        <h1 className="mt-3 text-2xl font-bold tracking-tight text-stone-950 sm:text-3xl dark:text-stone-100">{isZh ? "用户使用手册" : "User Guide"}</h1>
                         <p className="mt-2 max-w-3xl text-sm leading-6 text-stone-500 dark:text-stone-400">
-                            {isZh ? "Infinite Canvas 采用纯前端无服务器架构，直连您本机的 ComfyUI（默认端口 8188）。系统内置 9 大核心能力矩阵，涵盖图像、视频、音频、深度估计及人脸精修。下载并导入下方官方预设工作流，配齐模型并在本地 ComfyUI 调试通过后，即可在无限画布中开展流畅的全流程 AI 创作。" : "Infinite Canvas uses a pure frontend architecture, connecting directly to your native ComfyUI (default port 8188). Built-in 9 core capability workflows cover image, video, audio, depth, and face refine. Download presets below to create seamlessly on canvas."}
+                            {isZh
+                                ? "支持两种算力接入方式：无本地显卡或希望开箱即用，推荐直接选用「云端镜像」（内置 LightCC 自动绑定与充值，亦支持 AutoDL）；已有高性能显卡与本地环境，可切换「本地配置」获取 6 大插件、9 大工作流与调试工具。"
+                                : "Choose between zero-setup Cloud Mirrors (LightCC auto-binding & AutoDL) or Local ComfyUI setup with full plugins and 9 core workflow presets."}
                         </p>
                     </div>
 
-                    <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-                        <Button
-                            type="primary"
-                            icon={<Package className="size-4" />}
-                            loading={downloadingZip}
-                            onClick={handleDownloadAllZip}
-                        >
-                            {isZh ? "打包下载全部工作流 (.zip)" : "Download All Workflows (.zip)"}
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                        <Button icon={<Compass className="size-4" />} onClick={() => setOnboardingOpen(true)}>
+                            重新选择引导
                         </Button>
+                        {guideMode === "local" && (
+                            <Button
+                                icon={<Package className="size-4" />}
+                                loading={downloadingZip}
+                                onClick={handleDownloadAllZip}
+                            >
+                                {isZh ? "打包下载全部工作流 (.zip)" : "Download All Workflows (.zip)"}
+                            </Button>
+                        )}
                         <Link to="/config">
                             <Button icon={<ArrowRight className="size-4" />} iconPlacement="end">
                                 {isZh ? "前往配置渠道" : "Configure Channels"}
                             </Button>
                         </Link>
+                        <Link to="/canvas">
+                            <Button type="primary" icon={<Sparkles className="size-4" />}>
+                                {isZh ? "前往画布" : "Open Canvas"}
+                            </Button>
+                        </Link>
                     </div>
                 </div>
+
+                {/* 顶层双模式切换 */}
+                <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                    <Segmented
+                        size="large"
+                        value={guideMode}
+                        onChange={(val) => handleSelectGuideMode(val as GuideMode)}
+                        options={[
+                            {
+                                value: "cloud",
+                                label: (
+                                    <span className="inline-flex items-center gap-1.5 px-1 font-medium">
+                                        <Cloud className="size-4 text-blue-500" />
+                                        <span>1. 云端镜像（免配置 · 推荐）</span>
+                                    </span>
+                                ),
+                            },
+                            {
+                                value: "local",
+                                label: (
+                                    <span className="inline-flex items-center gap-1.5 px-1 font-medium">
+                                        <HardDrive className="size-4" />
+                                        <span>2. 本地配置（自建 ComfyUI）</span>
+                                    </span>
+                                ),
+                            },
+                        ]}
+                    />
+                    <span className="text-xs text-stone-500">
+                        {guideMode === "cloud"
+                            ? "当前为云端镜像指引：LightCC 支持系统内自动绑定与充值，AutoDL 支持 3 步复制地址接入"
+                            : "当前为本地部署指引：含服务探测、6 大必备插件与 9 大能力工作流下载"}
+                    </span>
+                </div>
+
+                {guideMode === "cloud" && (
+                    <CloudMirrorGuide
+                        initialProvider={initialCloudProvider}
+                        onEnterCanvas={() => navigate("/canvas")}
+                    />
+                )}
 
                 {/* ComfyUI 服务连通性轻量诊断条 */}
                 <div className="mb-8 rounded-lg border border-stone-200 bg-stone-50 p-4 dark:border-stone-800 dark:bg-stone-900/40">
@@ -808,24 +906,30 @@ export default function GuidePage() {
                             </div>
                             <div>
                                 <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                                    <span>{isZh ? "服务探测" : "Service Probe"}</span>
+                                    <span>{guideMode === "cloud" ? "渠道连通性验证" : isZh ? "服务探测" : "Service Probe"}</span>
                                     <span className="text-xs text-stone-500">
                                         {isZh ? `(共 ${comfyChannels.length} 个配置渠道，已选 ${selectedChannelIds.length} 个)：` : `(${comfyChannels.length} channels configured, ${selectedChannelIds.length} selected):`}
                                     </span>
                                 </div>
                                 <p className="mt-0.5 text-xs text-stone-500">
-                                    {isZh ? "选择需要测试连通性的 ComfyUI 服务渠道。启动时请务必开启跨域参数 " : "Select ComfyUI channels to test connectivity. Ensure CORS flag is enabled: "}
-                                    <code className="font-semibold text-stone-800 dark:text-stone-200">{CORS_FLAG}</code>
+                                    {guideMode === "cloud" ? (
+                                        "一键验证已配置的云端或本地 ComfyUI 渠道是否在线就绪，检测通过即可直接前往画布创作。"
+                                    ) : (
+                                        <>
+                                            {isZh ? "选择需要测试连通性的 ComfyUI 服务渠道。启动时请务必开启跨域参数 " : "Select ComfyUI channels to test connectivity. Ensure CORS flag is enabled: "}
+                                            <code className="font-semibold text-stone-800 dark:text-stone-200">{CORS_FLAG}</code>
+                                        </>
+                                    )}
                                 </p>
                             </div>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                             <Link to="/config">
                                 <Button size="small">{isZh ? "修改渠道配置" : "Channel Settings"}</Button>
                             </Link>
                             <Button
                                 size="small"
-                                type="primary"
+                                type={hasOnlineChannel ? "default" : "primary"}
                                 icon={<RefreshCw className={`size-3.5 ${detecting ? "animate-spin" : ""}`} />}
                                 loading={detecting}
                                 disabled={selectedChannelIds.length === 0}
@@ -833,6 +937,17 @@ export default function GuidePage() {
                             >
                                 {isZh ? "探测选中渠道" : "Probe Selected"}
                             </Button>
+                            {hasOnlineChannel && (
+                                <Button
+                                    size="small"
+                                    type="primary"
+                                    icon={<ArrowRight className="size-3.5" />}
+                                    iconPlacement="end"
+                                    onClick={() => navigate("/canvas")}
+                                >
+                                    开始创作（前往画布）
+                                </Button>
+                            )}
                         </div>
                     </div>
 
@@ -944,24 +1059,28 @@ export default function GuidePage() {
                         </div>
                     )}
 
-                    {/* 完整启动命令举例与一键复制 */}
-                    <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-md border border-stone-200/70 bg-stone-100/80 px-3 py-2 text-xs dark:border-stone-800 dark:bg-stone-800/60">
-                        <div className="flex min-w-0 items-center gap-2 font-mono text-[11px] text-stone-700 dark:text-stone-300">
-                            <span className="shrink-0 font-sans font-medium text-stone-500">{isZh ? "推荐启动命令：" : "Launch Command: "}</span>
-                            <span className="truncate">{LAUNCH_CMD_EXAMPLE}</span>
+                    {/* 完整启动命令举例与一键复制（仅本地模式展示） */}
+                    {guideMode === "local" && (
+                        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-md border border-stone-200/70 bg-stone-100/80 px-3 py-2 text-xs dark:border-stone-800 dark:bg-stone-800/60">
+                            <div className="flex min-w-0 items-center gap-2 font-mono text-[11px] text-stone-700 dark:text-stone-300">
+                                <span className="shrink-0 font-sans font-medium text-stone-500">{isZh ? "推荐启动命令：" : "Launch Command: "}</span>
+                                <span className="truncate">{LAUNCH_CMD_EXAMPLE}</span>
+                            </div>
+                            <Tooltip title={isZh ? "一键复制完整启动命令" : "Copy Full Launch Command"}>
+                                <button
+                                    type="button"
+                                    onClick={() => copyText(LAUNCH_CMD_EXAMPLE, isZh ? "已复制完整启动命令" : "Launch command copied")}
+                                    className="inline-flex shrink-0 items-center gap-1 rounded bg-stone-200/70 px-2 py-1 text-[11px] font-medium text-stone-700 transition hover:bg-stone-300 dark:bg-stone-700/80 dark:text-stone-200 dark:hover:bg-stone-600"
+                                >
+                                    <Copy className="size-3" /> {isZh ? "复制命令" : "Copy Command"}
+                                </button>
+                            </Tooltip>
                         </div>
-                        <Tooltip title={isZh ? "一键复制完整启动命令" : "Copy Full Launch Command"}>
-                            <button
-                                type="button"
-                                onClick={() => copyText(LAUNCH_CMD_EXAMPLE, isZh ? "已复制完整启动命令" : "Launch command copied")}
-                                className="inline-flex shrink-0 items-center gap-1 rounded bg-stone-200/70 px-2 py-1 text-[11px] font-medium text-stone-700 transition hover:bg-stone-300 dark:bg-stone-700/80 dark:text-stone-200 dark:hover:bg-stone-600"
-                            >
-                                <Copy className="size-3" /> {isZh ? "复制命令" : "Copy Command"}
-                            </button>
-                        </Tooltip>
-                    </div>
+                    )}
                 </div>
 
+                {guideMode === "local" && (
+                <>
                 {/* 极简快速起步四步法 */}
                 <div className="mb-10">
                     <h2 className="mb-4 flex items-center gap-2 text-base font-semibold text-stone-900 dark:text-stone-100">
@@ -1017,7 +1136,7 @@ export default function GuidePage() {
                                 {isZh ? "安装插件与模型" : "Install Plugins & Models"}
                             </div>
                             <p className="text-xs leading-5 text-stone-600 dark:text-stone-400">
-                                {isZh ? <>将下方 5 大通用基础插件克隆至 <code className="font-mono">custom_nodes/</code>，权重放入 <code className="font-mono">models/</code> 对应子目录。</> : <>Clone the 5 core plugins to <code className="font-mono">custom_nodes/</code> and put weights in <code className="font-mono">models/</code>.</>}
+                                {isZh ? <>将下方 6 大通用基础插件克隆至 <code className="font-mono">custom_nodes/</code>，权重放入 <code className="font-mono">models/</code> 对应子目录。</> : <>Clone the 6 core plugins to <code className="font-mono">custom_nodes/</code> and put weights in <code className="font-mono">models/</code>.</>}
                             </p>
                         </div>
 
@@ -1037,25 +1156,25 @@ export default function GuidePage() {
 
                 {/* 分层核心插件专区 */}
                 <div className="mb-12">
-                    {/* 通用基础 5 大插件 */}
+                    {/* 通用基础 6 大插件 */}
                     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <div className="flex items-center gap-2">
                                 <h2 className="text-lg font-bold text-stone-950 dark:text-stone-100">
-                                    {isZh ? "通用必备 5 大 ComfyUI 核心扩展插件" : "5 Essential Core ComfyUI Extension Plugins"}
+                                    {isZh ? "通用必备 6 大 ComfyUI 核心扩展插件" : "6 Essential Core ComfyUI Extension Plugins"}
                                 </h2>
                                 <Tag color="blue" className="m-0 text-xs">{isZh ? "基础必备" : "Essential"}</Tag>
                             </div>
                             <p className="mt-0.5 text-xs text-stone-500">
-                                {isZh ? <>覆盖生图、图生图、局部编辑、大语言模型与视频基础生成。克隆至 ComfyUI 的 <code className="rounded bg-stone-100 px-1 py-0.5 font-mono text-[11px] text-stone-700 dark:bg-stone-800 dark:text-stone-300">custom_nodes/</code> 目录下并重启服务。</> : <>Covers text2img, img2img, inpaint, LLM, and video generation. Clone into ComfyUI custom_nodes/ and restart.</>}
+                                {isZh ? <>覆盖生图、图生图、局部编辑、大语言模型与视频超分生成。克隆至 ComfyUI 的 <code className="rounded bg-stone-100 px-1 py-0.5 font-mono text-[11px] text-stone-700 dark:bg-stone-800 dark:text-stone-300">custom_nodes/</code> 目录下并重启服务。</> : <>Covers text2img, img2img, inpaint, LLM, and video SelfLift generation. Clone into ComfyUI custom_nodes/ and restart.</>}
                             </p>
                         </div>
                         <Button
                             size="small"
                             icon={<Copy className="size-3.5" />}
-                            onClick={() => copyText(CLONE_CORE_PLUGINS_CMD, "已复制 5 大基础插件克隆命令")}
+                            onClick={() => copyText(CLONE_CORE_PLUGINS_CMD, "已复制 6 大基础插件克隆命令")}
                         >
-                            {isZh ? "一键复制 5 大基础插件克隆命令" : "Copy 5 Core Plugins Clone Commands"}
+                            {isZh ? "一键复制 6 大基础插件克隆命令" : "Copy 6 Core Plugins Clone Commands"}
                         </Button>
                     </div>
 
@@ -1560,7 +1679,7 @@ export default function GuidePage() {
                                 7. 视频生成分辨率硬件锁死规则说明？
                             </h3>
                             <p className="mt-2 text-xs leading-5 text-stone-600 dark:text-stone-400">
-                                为保证 MiniMax H3 多模态架构的绝对稳定与不花屏，系统严禁手动输入任意分辨率数字。所有视频生成尺寸均已收敛在 <span className="font-semibold text-stone-800 dark:text-stone-200">0.2M ~ 0.98M 的 9 档硬件对齐预设</span> 中（16:9 与 9:16 画幅对称对调，上限严格锁定在 0.98 MP）。
+                                为保证 MiniMax H3 多模态架构的绝对稳定与不花屏，系统严禁手动输入任意分辨率数字。所有视频生成尺寸均已收敛在 <span className="font-semibold text-stone-800 dark:text-stone-200">0.4M ~ 2.0M 的 12 档硬件对齐预设</span> 中（16:9 与 9:16 画幅对称对调）。
                             </p>
                         </div>
 
@@ -1575,7 +1694,14 @@ export default function GuidePage() {
                         </div>
                     </div>
                 </div>
+                </>
+                )}
             </div>
+            <GuideOnboardingModal
+                open={onboardingOpen}
+                onSelect={handleSelectGuideMode}
+                onClose={() => setOnboardingOpen(false)}
+            />
         </main>
     );
 }

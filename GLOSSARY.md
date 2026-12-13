@@ -38,6 +38,10 @@ _Avoid_: Server URL, Worker Node, Machine
 An external GPU cloud platform (starting with LightCC) connected via user-supplied credentials to provision, control, and fund remote ComfyUI instances from within the application.
 _Avoid_: Cloud Vendor, GPU Backend, Remote API
 
+**Cloud Mirror Provider**:
+A cloud GPU platform providing official pre-installed ComfyUI environment and model images (currently LightCC and AutoDL); only providers that are also a **Cloud Compute Provider** support in-app automatic binding and recharge, while others connect by manually syncing their **Compute Host** endpoint.
+_Avoid_: Cloud Platform, GPU Host, Mirror Site
+
 **Managed Channel**:
 A ComfyUI channel bound to a remote instance on a **Cloud Compute Provider**, whose **Compute Host** endpoint is synchronized automatically by the provider rather than entered manually by the user.
 _Avoid_: Cloud Channel, Auto Channel, Bound Machine
