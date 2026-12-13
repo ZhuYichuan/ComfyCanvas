@@ -95,6 +95,21 @@ export type ChannelTools = {
     inpaint?: ComfyuiWorkflow;
 };
 
+export type ManagedCloudProviderMeta = {
+    provider: "lightcc";
+    appId: string;
+    gpuModel?: string;
+    gpuCount?: number;
+    imageId?: number;
+    imageTitle?: string;
+    billingMode?: string;
+    rentalPrice?: number;
+    status?: string;
+    timedStopAt?: string | null;
+    comfyuiReady?: boolean;
+    lastSyncedAt?: number;
+};
+
 export type ModelChannel = {
     id: string;
     name: string;
@@ -104,6 +119,7 @@ export type ModelChannel = {
     models: ChannelModel[];
     comfyuiProxyUrl?: string;
     comfyuiProxyToken?: string;
+    cloudProvider?: ManagedCloudProviderMeta;
     supportedModelIds?: string[];
     workflows?: ComfyWorkflowItem[];
     tools?: ChannelTools;
@@ -777,7 +793,7 @@ export function normalizeChannelModels(models: Array<string | ChannelModel> | un
 /** Local channel default models (uses local workflows with pruned/fp8 weights). */
 export function isCloudChannel(channel?: Partial<ModelChannel> | null): boolean {
     if (!channel) return false;
-    return channel.id === "cloud" || Boolean(channel.name && channel.name.includes("云端"));
+    return channel.id === "cloud" || Boolean(channel.cloudProvider) || Boolean(channel.name && channel.name.includes("云端"));
 }
 
 export function createBuiltinModelChannel(overrides?: Partial<ModelChannel>): ModelChannel {
@@ -869,6 +885,7 @@ export function createModelChannel(channel?: Partial<ModelChannel>, options?: { 
         models: models.length ? models : options?.preprovisionComfyuiModels !== false ? [...defaultModels] : [],
         comfyuiProxyUrl: rawUrl,
         comfyuiProxyToken: rawToken,
+        ...(channel?.cloudProvider ? { cloudProvider: channel.cloudProvider } : {}),
         supportedModelIds: channel?.supportedModelIds !== undefined
             ? mergeBuiltinSupportedModelIds(channel.supportedModelIds)
             : [...DEFAULT_SUPPORTED_MODEL_IDS],

@@ -220,8 +220,8 @@ export const DEFAULT_CLOUD_COMFYUI_WORKFLOWS: ComfyuiWorkflowBundle = {
     frameVideo: DEFAULT_BUILTIN_COMFYUI_FRAME_VIDEO_INT8_SELFLIFT_WORKFLOW,
 };
 
-export function getDefaultComfyuiWorkflows(channel?: { id?: string; name?: string } | null): ComfyuiWorkflowBundle {
-    const isCloud = channel?.id === "cloud" || (channel?.name ? channel.name.includes("云端") : false);
+export function getDefaultComfyuiWorkflows(channel?: { id?: string; name?: string; cloudProvider?: unknown } | null): ComfyuiWorkflowBundle {
+    const isCloud = channel?.id === "cloud" || Boolean(channel?.cloudProvider) || (channel?.name ? channel.name.includes("云端") : false);
     return isCloud ? DEFAULT_CLOUD_COMFYUI_WORKFLOWS : DEFAULT_BUILTIN_COMFYUI_WORKFLOWS;
 }
 

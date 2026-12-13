@@ -34,6 +34,18 @@ _Avoid_: Node Selector, Add Node Popup, Double Click Menu
 The normalized ComfyUI server endpoint representing one physical execution host; **TaskEngine** enforces at most one in-flight task per **Compute Host** regardless of how many channel configurations point to it.
 _Avoid_: Server URL, Worker Node, Machine
 
+**Cloud Compute Provider**:
+An external GPU cloud platform (starting with LightCC) connected via user-supplied credentials to provision, control, and fund remote ComfyUI instances from within the application.
+_Avoid_: Cloud Vendor, GPU Backend, Remote API
+
+**Managed Channel**:
+A ComfyUI channel bound to a remote instance on a **Cloud Compute Provider**, whose **Compute Host** endpoint is synchronized automatically by the provider rather than entered manually by the user.
+_Avoid_: Cloud Channel, Auto Channel, Bound Machine
+
+**Compute Balance**:
+The user's prepaid funds (cash balance, vouchers, and hashrate points) held at a **Cloud Compute Provider**, rechargeable in-app to pay for **Managed Channel** runtime.
+_Avoid_: Wallet, Credits, Billing Account
+
 **Local Queue**:
 The client-side, IndexedDB-persisted per-**Compute Host** FIFO waiting queue maintained by **TaskEngine** before tasks are dispatched one-by-one to ComfyUI.
 _Avoid_: Remote Queue, Pending List, Buffer

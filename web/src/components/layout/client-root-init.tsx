@@ -7,6 +7,7 @@ import { createModelChannel, useConfigStore } from "@/stores/use-config-store";
 import { usePromptSourceScheduler } from "@/hooks/use-prompt-source-scheduler";
 import { useComfyuiMixedContentListener } from "@/hooks/use-comfyui-mixed-content-listener";
 import { taskDaemon } from "@/services/api/task/daemon";
+import { LightccRechargeModal } from "@/components/layout/lightcc-recharge-modal";
 
 export function ClientRootInit({ children }: { children: ReactNode }) {
     const { message } = App.useApp();
@@ -59,5 +60,10 @@ export function ClientRootInit({ children }: { children: ReactNode }) {
         message.success(t("config.importedDirectConfig"));
     }, [config.channels, message, openConfigDialog, t, updateConfig]);
 
-    return <>{children}</>;
+    return (
+        <>
+            {children}
+            <LightccRechargeModal />
+        </>
+    );
 }

@@ -11,6 +11,9 @@ import { ComfyuiWorkflowEditor } from "@/components/layout/comfyui-workflow-edit
 import { ConfigPromptSources } from "@/components/layout/config-prompt-sources";
 import { ConfigLocalStorage } from "@/components/layout/config-local-storage";
 import { ConfigToolbar } from "@/components/layout/config-toolbar";
+import { LightccChannelPanel } from "@/components/layout/lightcc-channel-panel";
+import { getLightccStatusLabel } from "@/services/api/lightcc";
+import { isLightccManagedChannel } from "@/stores/use-lightcc-store";
 import type { AppLocale } from "@/i18n";
 import { exportAppConfig, importAppConfig } from "@/services/config-file";
 import { syncAppDataToWebdav, type AppSyncDomainKey, type AppSyncProgressEvent } from "@/services/app-sync";
@@ -51,7 +54,7 @@ function createWebdavDomainProgress(): Record<AppSyncDomainKey, WebdavDomainProg
 }
 
 export function AppConfigPanel({ showDoneButton = false, initialTab = "channels" }: { showDoneButton?: boolean; initialTab?: ConfigTabKey }) {
-    const { message } = App.useApp();
+    const { message, modal } = App.useApp();
     const { i18n, t } = useTranslation();
     const configInputRef = useRef<HTMLInputElement>(null);
     const [activeTab, setActiveTab] = useState<ConfigTabKey>(initialTab);
@@ -109,6 +112,17 @@ export function AppConfigPanel({ showDoneButton = false, initialTab = "channels"
     const deleteChannel = (id: string) => {
         if (config.channels.length <= 1) {
             message.warning(t("config.channels.keepOne"));
+            return;
+        }
+        const target = config.channels.find((channel) => channel.id === id);
+        if (isLightccManagedChannel(target)) {
+            modal.confirm({
+                title: "解绑本地 LightCC 渠道？",
+                content: "仅移除本地渠道记录，云端 LightCC 实例不会被关机或销毁。如需停机计费，请在上方 LightCC 面板执行关机或销毁。",
+                okText: "确认解绑",
+                cancelText: "取消",
+                onOk: () => updateChannels(config.channels.filter((channel) => channel.id !== id)),
+            });
             return;
         }
         updateChannels(config.channels.filter((channel) => channel.id !== id));
@@ -223,6 +237,7 @@ export function AppConfigPanel({ showDoneButton = false, initialTab = "channels"
                         label: t("config.tabs.channels"),
                         children: (
                             <div>
+                                <LightccChannelPanel />
                                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                                     <div className="text-xs text-stone-500">{t("config.channels.description")}</div>
                                     <Button type="primary" icon={<Plus className="size-4" />} onClick={addChannel}>
@@ -250,6 +265,11 @@ export function AppConfigPanel({ showDoneButton = false, initialTab = "channels"
                                                         <div className="flex items-center gap-2">
                                                             <span className="truncate text-sm font-semibold">{channel.name || t("config.channels.unnamed")}</span>
                                                             {index === 0 && <Tag color="blue">{t("config.channels.defaultTag")}</Tag>}
+                                                            {isLightccManagedChannel(channel) && (
+                                                                <Tag color={channel.cloudProvider.status === "1" ? "cyan" : "default"}>
+                                                                    LightCC · {getLightccStatusLabel(channel.cloudProvider.status)}
+                                                                </Tag>
+                                                            )}
                                                         </div>
                                                         <div className="mt-1 truncate text-xs text-stone-500">
                                                             {apiFormatLabel(channel.apiFormat)} · {t("config.channels.modelCount", { count: channel.models.length })} · {isComfyui ? (channel.comfyuiProxyUrl || (channel.id === "local" ? "http://127.0.0.1:8188" : t("config.channels.missingUrl"))) : (channel.baseUrl || t("config.channels.missingUrl"))}

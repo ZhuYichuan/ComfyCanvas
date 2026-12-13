@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { UserStatusActions } from "@/components/layout/user-status-actions";
 import { CanvasComfyuiMonitor } from "./canvas-comfyui-monitor";
+import { CanvasLightccStatus } from "./canvas-lightcc-status";
 import { CanvasTaskCenter } from "./canvas-task-center";
 import { canvasThemes } from "@/lib/canvas-theme";
 import { useCanvasSidePanelStore } from "@/stores/use-canvas-side-panel-store";
@@ -157,6 +158,7 @@ export function CanvasTopBar({
                 </div>
 
                 <div className="pointer-events-auto flex items-center gap-1.5">
+                    <CanvasLightccStatus />
                     <CanvasComfyuiMonitor />
                     <CanvasTaskCenter
                         currentProjectId={currentProjectId}

@@ -26,6 +26,7 @@ import { getCrossTabCoordinator } from "./cross-tab";
 import { uploadImage } from "@/services/image-storage";
 import { uploadMediaFile } from "@/services/file-storage";
 import { JOB_TIMEOUT_MS } from "../comfyui";
+import { assertLightccChannelReady, LightccChannelUnavailableError, useLightccStore } from "@/stores/use-lightcc-store";
 
 export interface TaskEngineMetadata {
     nodeTitle?: string;
@@ -128,6 +129,17 @@ export class TaskEngine {
             if (conflict) {
                 throw new TaskExecutionError("当前节点槽位已有任务在排队或进行中，请等待完成或先取消", "execution_failed");
             }
+        }
+
+        // 2.5 LightCC 受管渠道实例状态前置校验（Fail-loud，绝不静默开机扣费）
+        try {
+            assertLightccChannelReady(channel, useLightccStore.getState().applications);
+        } catch (err) {
+            if (err instanceof LightccChannelUnavailableError) {
+                useLightccStore.getState().notifyBlockedSubmission(err);
+                throw new TaskExecutionError(err.message, "execution_failed");
+            }
+            throw err;
         }
 
         // 3. 确定物理 Compute Host 键并冻结轻量载荷
