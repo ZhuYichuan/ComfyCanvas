@@ -281,38 +281,52 @@ export function CloudMirrorGuide({
                         </span>
                     </div>
 
-                    <div className="grid gap-4 md:grid-cols-3">
+                    <div className="grid gap-4 md:grid-cols-2">
                         <div className="rounded-lg border border-stone-200 p-4 dark:border-stone-800">
                             <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
                                 <span className="flex size-5 items-center justify-center rounded-full bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900">
                                     1
                                 </span>
-                                注册并获取 API Key
+                                通过邀请链接注册 / 登录
                             </div>
                             <p className="text-xs leading-5 text-stone-500">
-                                先通过专属邀请链接注册 LightCC 账号（立享新人 3 元体验券 / 充 50 送 10 元）；登录后打开「API 开放平台」（未登录会自动跳转登录），点击 <code className="font-mono">apiKey</code> 右侧复制按钮获取密钥。
+                                点击下方专属邀请链接注册或登录 LightCC 账号，立享新人 3 元体验券（免费体验 5090 1 小时）与首充 50 送 10 元。
                             </p>
-                            <div className="mt-2.5 flex flex-wrap gap-2">
+                            <div className="mt-3">
                                 <a
                                     href={LIGHTCC_OFFICIAL_IMAGE_URL}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium !text-white transition hover:bg-blue-500"
+                                    className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium !text-white transition hover:bg-blue-500"
                                 >
                                     <span>邀请链接注册 / 登录</span>
                                     <ExternalLink className="size-3" />
                                 </a>
+                            </div>
+                        </div>
+
+                        <div className="rounded-lg border border-stone-200 p-4 dark:border-stone-800">
+                            <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
+                                <span className="flex size-5 items-center justify-center rounded-full bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900">
+                                    2
+                                </span>
+                                打开 API 开放平台复制 Key
+                            </div>
+                            <p className="text-xs leading-5 text-stone-500">
+                                登录后点击打开「API 开放平台」（若未登录会自动跳转登录页，登录后自动回到该页），点击 <code className="font-mono">apiKey</code> 右侧复制按钮获取密钥。
+                            </p>
+                            <div className="mt-2.5">
                                 <a
                                     href={LIGHTCC_API_KEY_GUIDE_URL}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="inline-flex items-center gap-1 rounded-md border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 transition hover:bg-stone-100 dark:border-stone-700 dark:text-stone-200 dark:hover:bg-stone-800"
+                                    className="inline-flex items-center gap-1 rounded-md border border-stone-200 px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-100 dark:border-stone-700 dark:text-stone-200 dark:hover:bg-stone-800"
                                 >
                                     <span>打开 API 开放平台复制 Key</span>
                                     <ExternalLink className="size-3" />
                                 </a>
                             </div>
-                            <div className="mt-2.5">
+                            <div className="mt-2.5 max-w-sm">
                                 <Image
                                     src="/images/guide/lightcc-api-key.png"
                                     alt="LightCC API 开放平台获取 apiKey 示例"
@@ -324,7 +338,7 @@ export function CloudMirrorGuide({
                         <div className="rounded-lg border border-stone-200 p-4 dark:border-stone-800">
                             <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
                                 <span className="flex size-5 items-center justify-center rounded-full bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900">
-                                    2
+                                    3
                                 </span>
                                 系统内自动绑机 / 建机
                             </div>
@@ -336,7 +350,7 @@ export function CloudMirrorGuide({
                         <div className="rounded-lg border border-stone-200 p-4 dark:border-stone-800">
                             <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
                                 <span className="flex size-5 items-center justify-center rounded-full bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900">
-                                    3
+                                    4
                                 </span>
                                 自动同步并进入画布
                             </div>
