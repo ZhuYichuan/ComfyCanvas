@@ -5,6 +5,7 @@ import {
     CheckCircle2,
     Cloud,
     ExternalLink,
+    Gift,
     HardDrive,
     KeyRound,
     Link2,
@@ -66,7 +67,7 @@ export function GuideOnboardingModal({
                         </div>
                         <ul className="mt-3 space-y-1.5 text-xs leading-5 text-stone-600 dark:text-stone-300">
                             <li>• 官方预装 ComfyUI + 全部核心插件与模型</li>
-                            <li>• 内置 LightCC 自动绑定、启停与扫码充值（新用户送 3 元券体验 5090 1 小时）</li>
+                            <li>• 内置 LightCC 自动绑定、启停与扫码充值（新人送 3 元体验券 / 充 50 送 10 元）</li>
                             <li>• 同时支持 AutoDL 官方镜像 3 步接入</li>
                         </ul>
                     </div>
@@ -222,7 +223,7 @@ export function CloudMirrorGuide({
                                 </Tag>
                             ) : (
                                 <Tag color="orange" className="m-0 text-[11px]">
-                                    新用户送 3 元券体验 5090
+                                    新人送 3 元体验券 · 充 50 送 10 元
                                 </Tag>
                             )}
                         </div>
@@ -263,25 +264,21 @@ export function CloudMirrorGuide({
             {/* 服务商具体接入步骤 */}
             {provider === "lightcc" ? (
                 <div className="space-y-4 rounded-xl border border-stone-200 bg-card p-5 dark:border-stone-800">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                            <div className="flex items-center gap-2">
-                                <Sparkles className="size-4 text-blue-500" />
-                                <h3 className="text-base font-semibold">方式一：系统内 API Key 一键接入与充值（推荐）</h3>
-                            </div>
-                            <p className="mt-1 text-xs text-stone-500">
-                                密钥仅保存在本地浏览器，直连 LightCC 官方接口，支持自动同步实例域名、2 小时定时关机保护与账户余额充值。
-                            </p>
+                    <div>
+                        <div className="flex items-center gap-2">
+                            <Sparkles className="size-4 text-blue-500" />
+                            <h3 className="text-base font-semibold">方式一：系统内 API Key 一键接入与充值（推荐）</h3>
                         </div>
-                        <a
-                            href={LIGHTCC_OFFICIAL_IMAGE_URL}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 transition hover:bg-blue-100 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300"
-                        >
-                            <span>前往 LightCC 领 3 元体验券</span>
-                            <ExternalLink className="size-3.5" />
-                        </a>
+                        <p className="mt-1 text-xs text-stone-500">
+                            密钥仅保存在本地浏览器，直连 LightCC 官方接口，支持自动同步实例域名、2 小时定时关机保护与账户余额充值。
+                        </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-300/80 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/35 dark:text-amber-200">
+                        <Gift className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                        <span className="font-semibold">
+                            新人专属福利：通过下方邀请链接注册送 3 元体验券（免费体验 5090 1 小时）· 首充 50 送 10 元
+                        </span>
                     </div>
 
                     <div className="grid gap-4 md:grid-cols-3">
@@ -293,20 +290,29 @@ export function CloudMirrorGuide({
                                 注册并获取 API Key
                             </div>
                             <p className="text-xs leading-5 text-stone-500">
-                                打开「LightCC API 开放平台」（若未登录会自动跳转登录页，登录后自动回到该页），点击 <code className="font-mono">apiKey</code> 右侧复制按钮获取密钥。
+                                先通过专属邀请链接注册 LightCC 账号（立享新人 3 元体验券 / 充 50 送 10 元）；登录后打开「API 开放平台」（未登录会自动跳转登录），点击 <code className="font-mono">apiKey</code> 右侧复制按钮获取密钥。
                             </p>
-                            <div className="mt-2">
+                            <div className="mt-2.5 flex flex-wrap gap-2">
+                                <a
+                                    href={LIGHTCC_OFFICIAL_IMAGE_URL}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium !text-white transition hover:bg-blue-500"
+                                >
+                                    <span>邀请链接注册 / 登录</span>
+                                    <ExternalLink className="size-3" />
+                                </a>
                                 <a
                                     href={LIGHTCC_API_KEY_GUIDE_URL}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="inline-flex items-center gap-1 text-xs font-medium text-blue-500 hover:underline"
+                                    className="inline-flex items-center gap-1 rounded-md border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 transition hover:bg-stone-100 dark:border-stone-700 dark:text-stone-200 dark:hover:bg-stone-800"
                                 >
-                                    <span>打开 API 开放平台获取 Key</span>
+                                    <span>打开 API 开放平台复制 Key</span>
                                     <ExternalLink className="size-3" />
                                 </a>
                             </div>
-                            <div className="mt-2">
+                            <div className="mt-2.5">
                                 <Image
                                     src="/images/guide/lightcc-api-key.png"
                                     alt="LightCC API 开放平台获取 apiKey 示例"

@@ -499,7 +499,7 @@ export function LightccChannelPanel() {
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 text-xs text-blue-500 hover:underline"
                         >
-                            <span>新用户领 3 元券体验 5090</span>
+                            <span>新人送 3 元体验券 · 充 50 送 10 元（邀请注册）</span>
                             <ExternalLink className="size-3" />
                         </a>
                     )}
