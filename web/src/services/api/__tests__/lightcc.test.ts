@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
     checkLightccPaymentStatus,
+    classifyLightccPaymentUrl,
     fetchLightccBalance,
     fetchLightccGpuPrice,
     initiateLightccPayment,
@@ -125,5 +126,13 @@ describe("lightcc API client", () => {
 
         const statusRes = await checkLightccPaymentStatus("key", "ORD-1", fetchMock);
         expect(statusRes.paymentStatus).toBe("SUCCESS");
+    });
+
+    it("classifies WeChat and Alipay paymentUrl formats properly", () => {
+        expect(classifyLightccPaymentUrl("weixin://wxpay/bizpayurl?pr=vs3rsa1", "WeChat")).toBe("qr");
+        expect(classifyLightccPaymentUrl("https://qr.alipay.com/bax01234", "Alipay")).toBe("qr");
+        expect(classifyLightccPaymentUrl("alipays://platformapi/startapp?appId=20000067", "Alipay")).toBe("qr");
+        expect(classifyLightccPaymentUrl("https://openapi.alipay.com/gateway.do?foo=bar", "Alipay")).toBe("qr_and_link");
+        expect(classifyLightccPaymentUrl('<form name="punchout_form" method="post"></form>', "Alipay")).toBe("html_form");
     });
 });

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import {
     checkLightccPaymentStatus,
+    classifyLightccPaymentUrl,
     initiateLightccPayment,
     type LightccPaymentInitResult,
     type LightccPaymentMethod,
@@ -11,6 +12,15 @@ import {
 import { useLightccStore } from "@/stores/use-lightcc-store";
 
 const PRESET_AMOUNTS = [10, 30, 50, 100, 200];
+
+function openPaymentHtmlForm(html: string): boolean {
+    const win = window.open("", "_blank", "noopener,noreferrer");
+    if (!win) return false;
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+    return true;
+}
 
 export function LightccRechargeModal() {
     const { message } = App.useApp();
@@ -83,7 +93,12 @@ export function LightccRechargeModal() {
             });
             setOrder(res);
             setOrderStatus("PENDING");
-            if (method === "Alipay" && /^https?:\/\//i.test(res.paymentUrl)) {
+            const presentation = classifyLightccPaymentUrl(res.paymentUrl, method);
+            if (presentation === "html_form") {
+                if (!openPaymentHtmlForm(res.paymentUrl)) {
+                    message.warning("浏览器拦截了支付新窗口，请点击下方按钮打开支付页面");
+                }
+            } else if (presentation === "link") {
                 window.open(res.paymentUrl, "_blank", "noopener,noreferrer");
             }
             stopPolling();
@@ -97,7 +112,9 @@ export function LightccRechargeModal() {
         }
     };
 
-    const isWechatQr = method === "WeChat" && Boolean(order?.paymentUrl);
+    const presentation = order?.paymentUrl ? classifyLightccPaymentUrl(order.paymentUrl, method) : null;
+    const showQrCode = presentation === "qr" || presentation === "qr_and_link";
+    const showExternalLink = presentation === "qr_and_link" || presentation === "link" || presentation === "html_form";
 
     return (
         <Modal
@@ -165,7 +182,7 @@ export function LightccRechargeModal() {
                                 onChange={(val) => setMethod(val as LightccPaymentMethod)}
                                 options={[
                                     { label: "微信扫码支付", value: "WeChat" },
-                                    { label: "支付宝支付", value: "Alipay" },
+                                    { label: "支付宝扫码 / 网页支付", value: "Alipay" },
                                 ]}
                             />
                         </div>
@@ -187,22 +204,39 @@ export function LightccRechargeModal() {
                             </>
                         ) : (
                             <>
-                                {isWechatQr ? (
+                                {showQrCode && order?.paymentUrl && (
                                     <div className="rounded-xl border border-stone-200 bg-white p-3">
-                                        <QRCode value={order.paymentUrl} size={196} bordered={false} />
+                                        <QRCode value={order.paymentUrl} size={196} bordered={false} color="#000000" bgColor="#ffffff" />
                                     </div>
-                                ) : (
+                                )}
+
+                                {showExternalLink && order?.paymentUrl && (
                                     <Button
-                                        type="primary"
+                                        type={showQrCode ? "default" : "primary"}
                                         icon={<ExternalLink className="size-4" />}
-                                        onClick={() => window.open(order.paymentUrl, "_blank", "noopener,noreferrer")}
+                                        onClick={() => {
+                                            if (presentation === "html_form") {
+                                                if (!openPaymentHtmlForm(order.paymentUrl)) {
+                                                    message.warning("浏览器拦截了弹窗，请允许弹窗后重试");
+                                                }
+                                            } else {
+                                                window.open(order.paymentUrl, "_blank", "noopener,noreferrer");
+                                            }
+                                        }}
                                     >
-                                        前往支付宝完成支付
+                                        {showQrCode ? "在新窗口打开支付宝收银台" : "前往支付宝完成支付"}
                                     </Button>
                                 )}
 
                                 <div className="text-sm font-medium">
-                                    {isWechatQr ? "请使用微信扫一扫完成支付" : "请在新打开的页面中完成支付"} · ¥{Math.round(amount)}
+                                    {method === "WeChat" && showQrCode
+                                        ? "请使用微信扫一扫完成支付"
+                                        : presentation === "qr"
+                                          ? "请使用支付宝扫一扫完成支付"
+                                          : presentation === "qr_and_link"
+                                            ? "请使用支付宝扫码或点击下方按钮前往收银台支付"
+                                            : "请在新打开的页面中完成支付"}{" "}
+                                    · ¥{Math.round(amount)}
                                 </div>
                                 <div className="flex items-center gap-2 text-xs text-stone-500">
                                     {orderStatus === "PENDING" && <Spin size="small" />}

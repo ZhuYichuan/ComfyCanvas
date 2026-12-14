@@ -506,3 +506,25 @@ export async function checkLightccPaymentStatus(
     }
     return res.data;
 }
+
+export type LightccPaymentPresentation = "qr" | "qr_and_link" | "html_form" | "link";
+
+export function classifyLightccPaymentUrl(
+    paymentUrl: string,
+    method: LightccPaymentMethod,
+): LightccPaymentPresentation {
+    const trimmed = paymentUrl.trim();
+    if (/^<(!doctype|html|form|script)/i.test(trimmed)) {
+        return "html_form";
+    }
+    if (/^weixin:\/\//i.test(trimmed) || method === "WeChat") {
+        return "qr";
+    }
+    if (/^alipays?:\/\//i.test(trimmed) || /^https?:\/\/qr\.alipay\.com\//i.test(trimmed)) {
+        return "qr";
+    }
+    if (/^https?:\/\//i.test(trimmed)) {
+        return method === "Alipay" ? "qr_and_link" : "link";
+    }
+    return "qr";
+}
