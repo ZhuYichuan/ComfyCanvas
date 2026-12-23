@@ -6,8 +6,26 @@ export type UploadedFile = { url: string; storageKey: string; bytes: number; mim
 const store = localforage.createInstance({ name: "infinite-canvas", storeName: "media_files" });
 const objectUrls = new Map<string, string>();
 
+async function fetchMediaBlobWithFallback(url: string): Promise<Blob> {
+    let res = await fetch(url);
+    if (res.ok === false) {
+        const altUrl = url.includes("/api/view?")
+            ? url.replace("/api/view?", "/view?")
+            : url.includes("/view?")
+              ? url.replace("/view?", "/api/view?")
+              : "";
+        if (altUrl) {
+            res = await fetch(altUrl);
+        }
+    }
+    if (res.ok === false) {
+        throw new Error(`媒体拉取失败 (HTTP ${res.status})`);
+    }
+    return res.blob();
+}
+
 export async function uploadMediaFile(input: string | Blob, prefix = "file"): Promise<UploadedFile> {
-    const blob = typeof input === "string" ? await (await fetch(input)).blob() : input;
+    const blob = typeof input === "string" ? await fetchMediaBlobWithFallback(input) : input;
     const storageKey = `${prefix}:${nanoid()}`;
     await store.setItem(storageKey, blob);
     const url = URL.createObjectURL(blob);

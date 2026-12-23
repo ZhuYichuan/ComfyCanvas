@@ -914,7 +914,7 @@ export class TaskEngine {
         const settledArtifacts = await Promise.all(
             snapshot.artifacts.map(async (artifact) => {
                 try {
-                    if (artifact.type === "image" && artifact.url && !artifact.storageKey && !artifact.assetId) {
+                    if (artifact.type === "image" && artifact.url && !artifact.storageKey) {
                         const uploaded = await uploadImage(artifact.url);
                         return {
                             ...artifact,
@@ -928,8 +928,7 @@ export class TaskEngine {
                     if (
                         (artifact.type === "video" || artifact.type === "audio") &&
                         artifact.url &&
-                        !artifact.storageKey &&
-                        !artifact.assetId
+                        !artifact.storageKey
                     ) {
                         const uploaded = await uploadMediaFile(artifact.url, artifact.type);
                         return {

@@ -434,6 +434,108 @@ describe("TaskEngine", () => {
         }
     });
 
+    it("persists ComfyUI image artifacts even when driver provides remote filename assetId (LightCC / ComfyUI)", async () => {
+        const remoteUrl = "https://node1.lightcc.cloud/api/view?filename=ComfyUI_00001_.png&type=output&subfolder=";
+        const customDriver: TaskLifecycleDriver = {
+            ...inMemoryDriver,
+            submitTask: vi.fn(async () => ({
+                jobId: "job-lightcc-persist",
+                initialSnapshot: { jobId: "job-lightcc-persist", phase: "pending" },
+            })),
+            poll: vi.fn(async (jobId) => ({
+                jobId,
+                phase: "success",
+                artifacts: [
+                    {
+                        type: "image",
+                        url: remoteUrl,
+                        assetId: "ComfyUI_00001_.png",
+                        width: 512,
+                        height: 512,
+                    },
+                ],
+            })),
+        };
+        registerTaskDriver("comfyui", customDriver);
+
+        const originalFetch = globalThis.fetch;
+        globalThis.fetch = vi.fn(async () => ({
+            ok: true,
+            status: 200,
+            blob: async () => new Blob(["fake-lightcc-png"], { type: "image/png" }),
+        })) as any;
+
+        try {
+            const finalSnapshot = await taskEngine.submitTask({
+                nodeId: "node-lightcc-persist",
+                profile: mockProfile,
+                params: { prompt: "lightcc persist test" },
+                channel: mockChannel,
+            });
+
+            expect(finalSnapshot.phase).toBe("success");
+            expect(finalSnapshot.artifacts?.[0].storageKey).toMatch(/^image:/);
+            expect(finalSnapshot.artifacts?.[0].url).not.toBe(remoteUrl);
+        } finally {
+            globalThis.fetch = originalFetch;
+        }
+    });
+
+    it("falls back from /api/view? 404 to /view? when persisting settled image artifacts", async () => {
+        const apiViewUrl = "https://node1.lightcc.cloud/api/view?filename=ComfyUI_00002_.png&type=output&subfolder=";
+        const fallbackViewUrl = "https://node1.lightcc.cloud/view?filename=ComfyUI_00002_.png&type=output&subfolder=";
+        const customDriver: TaskLifecycleDriver = {
+            ...inMemoryDriver,
+            submitTask: vi.fn(async () => ({
+                jobId: "job-lightcc-fallback",
+                initialSnapshot: { jobId: "job-lightcc-fallback", phase: "pending" },
+            })),
+            poll: vi.fn(async (jobId) => ({
+                jobId,
+                phase: "success",
+                artifacts: [
+                    {
+                        type: "image",
+                        url: apiViewUrl,
+                        assetId: "ComfyUI_00002_.png",
+                        width: 512,
+                        height: 512,
+                    },
+                ],
+            })),
+        };
+        registerTaskDriver("comfyui", customDriver);
+
+        const originalFetch = globalThis.fetch;
+        const fetchMock = vi.fn(async (input: string | URL | Request) => {
+            const target = String(input);
+            if (target === apiViewUrl) {
+                return { ok: false, status: 404, blob: async () => new Blob(["not found"], { type: "text/html" }) };
+            }
+            if (target === fallbackViewUrl) {
+                return { ok: true, status: 200, blob: async () => new Blob(["real-png"], { type: "image/png" }) };
+            }
+            return { ok: false, status: 500, blob: async () => new Blob([], { type: "text/plain" }) };
+        });
+        globalThis.fetch = fetchMock as any;
+
+        try {
+            const finalSnapshot = await taskEngine.submitTask({
+                nodeId: "node-lightcc-fallback",
+                profile: mockProfile,
+                params: { prompt: "fallback test" },
+                channel: mockChannel,
+            });
+
+            expect(finalSnapshot.phase).toBe("success");
+            expect(finalSnapshot.artifacts?.[0].storageKey).toMatch(/^image:/);
+            expect(finalSnapshot.artifacts?.[0].url).not.toBe(apiViewUrl);
+            expect(fetchMock).toHaveBeenCalledWith(fallbackViewUrl);
+        } finally {
+            globalThis.fetch = originalFetch;
+        }
+    });
+
     describe("Per-Host Serial Local Queue & Multi-Host Parallelism", () => {
         it("serializes tasks per physical normalized baseUrl (even across channels) while running distinct hosts in parallel", async () => {
             const channelA1: ModelChannel = { ...mockChannel, id: "ch-a1", baseUrl: "http://host-a:8188/" };
