@@ -2,6 +2,8 @@
 
 ## Unreleased
 
++ [修复] 修复画布刷新或重新进入后已落盘本地的图片/视频/音频因历史任务认领覆盖失效 `blob:` URL 而无法显示的问题：在 `canvas-task-settlement` 中新增 `doesNodeNeedTaskClaim` 与 `resolveSettledArtifactMedia`，防止 `useTaskStore` 订阅扫表重复覆盖已水化节点，且对已携带 `storageKey` 的任务产物强制重新通过 `resolveImageUrl` / `resolveMediaUrl` 解析当前会话有效的 `blob:` URL。
+
 + [调整] LightCC 云端实例销毁后单向级联删除对应受管渠道：在系统内销毁实例或刷新确认远端已销毁（已消失或状态为 `6`）时，自动移除本地对应的受管渠道并取消该渠道下未终结的本地任务，若为默认渠道则自动回退到其余渠道及模型（删空时补回内置本地渠道）；手动删除本地渠道仍保持仅本地解绑、绝不关停或销毁云端实例。
 
 + [修复] 修复 LightCC / ComfyUI 生成的图片、视频与音频产物未能持久化至本地 IndexedDB 导致关机或刷新后消失的问题：移除 `TaskEngine.persistSettledArtifacts` 对远端 `assetId`（ComfyUI 文件名）的错误跳过条件，并在 `uploadImage` / `uploadMediaFile` 中补齐 HTTP `ok` 校验与 `/api/view?` ↔ `/view?` 自动回退重试，杜绝错误响应写入损坏缓存。

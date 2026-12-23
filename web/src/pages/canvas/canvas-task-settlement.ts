@@ -9,8 +9,8 @@ import type { NodeGenerationContext } from "@/components/canvas/canvas-node-gene
 import type { TaskResourceReference } from "@/services/api/task/types";
 import { TaskExecutionError } from "@/services/api/task/errors";
 import type { TaskItemRecord } from "@/stores/canvas/use-task-store";
-import type { UploadedFile } from "@/services/file-storage";
-import type { UploadedImage } from "@/services/image-storage";
+import { resolveMediaUrl, uploadMediaFile, type UploadedFile } from "@/services/file-storage";
+import { resolveImageUrl, uploadImage, type UploadedImage } from "@/services/image-storage";
 import {
     CanvasNodeType,
     type CanvasNodeData,
@@ -72,6 +72,88 @@ export function buildTaskReferencesFromContext(
 export interface ResolvedArtifactMedia {
     image?: UploadedImage;
     media?: UploadedFile;
+}
+
+export function doesNodeNeedTaskClaim(node: CanvasNodeData, record: TaskItemRecord): boolean {
+    if (
+        node.metadata?.status === NODE_STATUS_LOADING ||
+        node.metadata?.jobId === record.taskId ||
+        Boolean(node.metadata?.images?.some((img) => img.status === NODE_STATUS_LOADING || img.jobId === record.taskId)) ||
+        Boolean(node.metadata?.texts?.some((txt) => txt.status === NODE_STATUS_LOADING || txt.jobId === record.taskId))
+    ) {
+        return true;
+    }
+    if (
+        record.snapshot?.phase === "success" &&
+        !node.metadata?.content &&
+        !node.metadata?.images?.some((img) => Boolean(img.content)) &&
+        !node.metadata?.texts?.some((txt) => Boolean(txt.content))
+    ) {
+        return true;
+    }
+    return false;
+}
+
+export async function resolveSettledArtifactMedia(
+    targetNode: CanvasNodeData,
+    record: TaskItemRecord,
+): Promise<ResolvedArtifactMedia | undefined> {
+    if (record.snapshot?.phase !== "success" || !record.snapshot.artifacts?.length) {
+        return undefined;
+    }
+
+    const artifacts = record.snapshot.artifacts;
+    const primary = artifacts[0];
+    const builtinWriteBack = Boolean(getNodeDefinition(targetNode.type)?.useBuiltinPanel?.writeBackToSelf);
+
+    if (targetNode.type === CanvasNodeType.Image || builtinWriteBack || primary.type === "image") {
+        const imgArtifact = artifacts.find((a) => a.type === "image") || primary;
+        if (imgArtifact.type !== "image") return undefined;
+        if (imgArtifact.storageKey) {
+            const freshUrl = await resolveImageUrl(imgArtifact.storageKey, imgArtifact.url || "");
+            return {
+                image: {
+                    url: freshUrl,
+                    storageKey: imgArtifact.storageKey,
+                    width: imgArtifact.width || 0,
+                    height: imgArtifact.height || 0,
+                    bytes: 0,
+                    mimeType: "image/png",
+                },
+            };
+        }
+        if (imgArtifact.url) {
+            try {
+                return { image: await uploadImage(imgArtifact.url) };
+            } catch {
+                // fallback to raw artifact url inside applySettledTaskToNodes
+            }
+        }
+        return undefined;
+    }
+
+    if (primary.type === "video" || primary.type === "audio") {
+        if (primary.storageKey) {
+            const freshUrl = await resolveMediaUrl(primary.storageKey, primary.url || "");
+            return {
+                media: {
+                    url: freshUrl,
+                    storageKey: primary.storageKey,
+                    bytes: 0,
+                    mimeType: primary.type === "video" ? "video/mp4" : "audio/mpeg",
+                },
+            };
+        }
+        if (primary.url) {
+            try {
+                return { media: await uploadMediaFile(primary.url, primary.type) };
+            } catch {
+                // fallback
+            }
+        }
+    }
+
+    return undefined;
 }
 
 function settleOriginConfigNode(

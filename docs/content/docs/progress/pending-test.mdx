@@ -8,7 +8,7 @@ description: Implemented changes that still need manual verification
 The current release needs manual verification in these areas:
 
 - LightCC / ComfyUI 生成产物本地持久化验证：
-  - 新生成图片/视频/音频后关闭 LightCC 实例或刷新页面，确认节点仍从本地 IndexedDB 正常渲染且 `storageKey` 已落地（不再依赖已失效的临时远端 URL）；
+  - 新生成图片/视频/音频后关闭或销毁 LightCC 实例并刷新/重进画布，确认节点仍从本地 IndexedDB 正常渲染且 `storageKey` 已落地（不再被历史任务记录里的旧 `blob:` URL 覆盖而变空白）；
   - 当远端 `/api/view?` 返回非 200 时确认自动回退 `/view?` 重试，且不会将错误 HTML 页面写入本地缓存。
   - 实例销毁级联清理渠道验证：在系统内销毁 LightCC 实例或在官网销毁后点击「刷新」，确认对应本地受管渠道自动移除、默认渠道与默认模型平滑回退（若为唯一渠道则自动补回内置本地渠道）、该渠道下未终结任务自动取消；手动在渠道列表删除受管渠道时，仍保持仅本地解绑且不影响云端实例。
 

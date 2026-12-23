@@ -12,7 +12,12 @@ import { getModelProfile } from "@/services/api/models";
 import { defaultConfig, findWorkflow, getDefaultComfyWorkflowItems, getDefaultWorkflow, inpaintModelOptions, resolveModelChannel, useConfigStore, useEffectiveConfig, type AiConfig } from "@/stores/use-config-store";
 import { resolveImageUrl, uploadImage } from "@/services/image-storage";
 import { resolveMediaUrl, uploadMediaFile } from "@/services/file-storage";
-import { applySettledTaskToNodes, buildTaskReferencesFromContext } from "./canvas-task-settlement";
+import {
+    applySettledTaskToNodes,
+    buildTaskReferencesFromContext,
+    doesNodeNeedTaskClaim,
+    resolveSettledArtifactMedia,
+} from "./canvas-task-settlement";
 import { nanoid } from "nanoid";
 import { getDataUrlByteSize, readImageMeta } from "@/lib/image-utils";
 import { canvasThemes, type CanvasBackgroundMode } from "@/lib/canvas-theme";
@@ -4436,28 +4441,7 @@ function InfiniteCanvasPage() {
 
             settlingTaskIdsRef.current.add(record.taskId);
             try {
-                let resolved: Parameters<typeof applySettledTaskToNodes>[2];
-                if (phase === "success" && record.snapshot.artifacts?.length) {
-                    const artifacts = record.snapshot.artifacts;
-                    const primary = artifacts[0];
-                    const builtinWriteBack = Boolean(getNodeDefinition(targetNode.type)?.useBuiltinPanel?.writeBackToSelf);
-                    if (targetNode.type === CanvasNodeType.Image || builtinWriteBack || primary.type === "image") {
-                        const imgArtifact = artifacts.find((a) => a.type === "image") || primary;
-                        if (imgArtifact.type === "image" && imgArtifact.url && !imgArtifact.storageKey) {
-                            try {
-                                resolved = { image: await uploadImage(imgArtifact.url) };
-                            } catch {
-                                // fallback to raw artifact url inside applySettledTaskToNodes
-                            }
-                        }
-                    } else if ((primary.type === "video" || primary.type === "audio") && primary.url && !primary.storageKey) {
-                        try {
-                            resolved = { media: await uploadMediaFile(primary.url, primary.type) };
-                        } catch {
-                            // fallback
-                        }
-                    }
-                }
+                const resolved = await resolveSettledArtifactMedia(targetNode, record);
 
                 appliedTerminalTasksRef.current.add(record.taskId);
                 setNodes((prev) => {
@@ -4484,14 +4468,11 @@ function InfiniteCanvasPage() {
                 if (!rec.snapshot || isUnsettledPhase(rec.snapshot.phase)) continue;
                 const node = nodesRef.current.find((n) => n.id === rec.nodeId);
                 if (!node) continue;
-                const needsClaim =
-                    node.metadata?.status === NODE_STATUS_LOADING ||
-                    node.metadata?.jobId === rec.taskId ||
-                    Boolean(node.metadata?.images?.some((img) => img.status === NODE_STATUS_LOADING || img.jobId === rec.taskId)) ||
-                    Boolean(node.metadata?.texts?.some((txt) => txt.status === NODE_STATUS_LOADING || txt.jobId === rec.taskId));
-                if (needsClaim) {
-                    void settleTaskRecord(rec);
+                if (!doesNodeNeedTaskClaim(node, rec)) {
+                    appliedTerminalTasksRef.current.add(rec.taskId);
+                    continue;
                 }
+                void settleTaskRecord(rec);
             }
         }
 
@@ -4516,12 +4497,13 @@ function InfiniteCanvasPage() {
                 if (appliedTerminalTasksRef.current.has(rec.taskId) || settlingTaskIdsRef.current.has(rec.taskId)) {
                     continue;
                 }
-                const belongsHere =
-                    (rec.projectId && rec.projectId === projectId) ||
-                    nodesRef.current.some((n) => n.id === rec.nodeId);
-                if (belongsHere) {
-                    void settleTaskRecord(rec);
+                const targetNode = nodesRef.current.find((n) => n.id === rec.nodeId);
+                if (!targetNode) continue;
+                if (!doesNodeNeedTaskClaim(targetNode, rec)) {
+                    appliedTerminalTasksRef.current.add(rec.taskId);
+                    continue;
                 }
+                void settleTaskRecord(rec);
             }
         };
 
