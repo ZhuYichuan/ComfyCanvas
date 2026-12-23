@@ -19,7 +19,16 @@ import {
     Zap,
 } from "lucide-react";
 import { useConfigStore, type ModelChannel } from "@/stores/use-config-store";
+import { isLightccManagedChannel } from "@/stores/use-lightcc-store";
 import { useThemeStore } from "@/stores/use-theme-store";
+
+function isChannelMonitorable(channel?: ModelChannel | null): boolean {
+    if (!channel) return false;
+    if (isLightccManagedChannel(channel) && String(channel.cloudProvider.status || "") !== "1") {
+        return false;
+    }
+    return true;
+}
 import { canvasThemes } from "@/lib/canvas-theme";
 import { formatBytes } from "@/lib/image-utils";
 import {
@@ -106,7 +115,26 @@ export function CanvasComfyuiMonitor() {
     // 刷新当前选中的机器详情
     const refreshCurrent = useCallback(
         async (silent = false) => {
-            if (!baseUrl) return;
+            if (!baseUrl || !isChannelMonitorable(activeChannel)) {
+                setIsOnline(false);
+                setQueueStats(null);
+                if (activeChannel?.id) {
+                    setChannelSummaries((prev) => ({
+                        ...prev,
+                        [activeChannel.id]: {
+                            online: false,
+                            vramPercent: 0,
+                            vramUsed: 0,
+                            vramTotal: 0,
+                            gpuName: t("canvas.monitor.notConnected"),
+                            runningCount: 0,
+                            pendingCount: 0,
+                        },
+                    }));
+                }
+                if (!silent) setIsRefreshing(false);
+                return;
+            }
             if (!silent) setIsRefreshing(true);
             try {
                 const [sys, run, q] = await Promise.all([
@@ -170,7 +198,7 @@ export function CanvasComfyuiMonitor() {
                 if (!silent) setIsRefreshing(false);
             }
         },
-        [baseUrl, token, activeChannel?.id, t]
+        [baseUrl, token, activeChannel, t]
     );
 
     // 多机轻量概览探测
@@ -181,7 +209,21 @@ export function CanvasComfyuiMonitor() {
             targets.map(async (ch) => {
                 const chUrl = (ch.comfyuiProxyUrl || ch.baseUrl || "").trim();
                 const chToken = ch.comfyuiProxyToken || ch.apiKey;
-                if (!chUrl) return;
+                if (!chUrl || !isChannelMonitorable(ch)) {
+                    setChannelSummaries((prev) => ({
+                        ...prev,
+                        [ch.id]: {
+                            online: false,
+                            vramPercent: 0,
+                            vramUsed: 0,
+                            vramTotal: 0,
+                            gpuName: t("canvas.monitor.offline"),
+                            runningCount: 0,
+                            pendingCount: 0,
+                        },
+                    }));
+                    return;
+                }
                 try {
                     const [sys, q] = await Promise.all([
                         getComfyuiSystemStats(chUrl, chToken),
@@ -242,18 +284,21 @@ export function CanvasComfyuiMonitor() {
         refreshCurrent(true);
         probeAllChannels();
 
+        const canPoll = isChannelMonitorable(activeChannel);
+
         const handleVisibilityChange = () => {
             if (document.hidden) {
                 if (timerRef.current) clearInterval(timerRef.current);
             } else {
                 refreshCurrent(true);
                 probeAllChannels();
-                startInterval();
+                if (canPoll) startInterval();
             }
         };
 
         const startInterval = () => {
             if (timerRef.current) clearInterval(timerRef.current);
+            if (!canPoll) return;
             timerRef.current = setInterval(() => {
                 refreshCurrent(true);
             }, 3500);
@@ -266,7 +311,7 @@ export function CanvasComfyuiMonitor() {
             if (timerRef.current) clearInterval(timerRef.current);
             document.removeEventListener("visibilitychange", handleVisibilityChange);
         };
-    }, [refreshCurrent, probeAllChannels]);
+    }, [activeChannel, refreshCurrent, probeAllChannels]);
 
     // 执行清理当前机器
     const executeFreeSingle = async () => {
@@ -734,7 +779,7 @@ export function CanvasComfyuiMonitor() {
                 }}
                 centered
                 width={500}
-                destroyOnClose
+                destroyOnHidden
                 title={
                     <div className="flex items-center gap-2 text-base font-semibold">
                         <Eraser className="size-5 text-amber-500" />

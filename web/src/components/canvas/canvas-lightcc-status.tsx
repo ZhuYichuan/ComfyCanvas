@@ -1,6 +1,6 @@
 import { App, Button, Popover, Tag } from "antd";
 import { Clock, Cloud, Play, PowerOff, RefreshCw, Settings, Wallet } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { canvasThemes } from "@/lib/canvas-theme";
 import { getLightccStatusLabel, isLightccTransitionalStatus } from "@/services/api/lightcc";
@@ -34,6 +34,15 @@ export function CanvasLightccStatus() {
         () => channels.filter((ch) => isLightccManagedChannel(ch)),
         [channels],
     );
+
+    const syncedKeyRef = useRef<string>("");
+    useEffect(() => {
+        const key = apiKey.trim();
+        if (!key || managedChannels.length === 0) return;
+        if (syncedKeyRef.current === key) return;
+        syncedKeyRef.current = key;
+        void refreshAll().catch(() => undefined);
+    }, [apiKey, managedChannels.length, refreshAll]);
 
     // 监听关机/不可用态提交拦截，弹出明确提示与一键开机操作
     useEffect(() => {
