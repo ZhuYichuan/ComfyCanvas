@@ -2,6 +2,8 @@
 
 ## Unreleased
 
++ [修复] 修复 LightCC / ComfyUI 生成的图片、视频与音频产物未能持久化至本地 IndexedDB 导致关机或刷新后消失的问题：移除 `TaskEngine.persistSettledArtifacts` 对远端 `assetId`（ComfyUI 文件名）的错误跳过条件，并在 `uploadImage` / `uploadMediaFile` 中补齐 HTTP `ok` 校验与 `/api/view?` ↔ `/view?` 自动回退重试，杜绝错误响应写入损坏缓存。
+
 + [优化] 将首页（`/`）背景由点阵升级为 Three.js Structure Flow 粒子穹顶动效（`StructureFlowBackground`），固定在首页视口底层且自适应深浅主题，支持窗口缩放与标签页切换时自动暂停/恢复渲染。
 
 + [新增] 首页至使用手册跨页黑色遮罩聚光灯新手漫游（Onboarding Tour）：对首次零配置用户访问首页时自动点亮聚光灯高亮「使用手册」入口，点击或推进下一步后跨路由跳转至使用手册并自动落位「云端镜像 → LightCC 光算云」，依次高亮 LightCC 服务商卡片、邀请注册与 API 开放平台复制 Key 步骤以及「打开 LightCC 渠道面板」按钮完成闭环；漫游期间自动抑制重复分流弹窗，完成或跳过后永久记住且对已配算力的老用户免打扰。
