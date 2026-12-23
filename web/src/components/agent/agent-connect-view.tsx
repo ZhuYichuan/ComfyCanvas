@@ -228,7 +228,7 @@ export function AgentConnectView({
                         </Tooltip>
                     </div>
                     <div className="mt-2 text-[11px] leading-4" style={{ color: theme.node.muted }}>
-                        提示：在 WorkBuddy 连接器中心安装 Infinite Canvas 连接器后，亦可自动按需启动。
+                        提示：在 WorkBuddy 连接器中心安装 ComfyUI 无限画布（ComfyCanvas）连接器后，亦可自动按需启动。
                     </div>
                 </div>
             </div>

@@ -1,7 +1,7 @@
 services:
   app:
-    image: 916446339/infinite-canvas:latest
-    container_name: infinite-canvas
+    image: 916446339/comfy-canvas:latest
+    container_name: comfy-canvas
     ports:
       - "3000:3000"
     restart: unless-stopped

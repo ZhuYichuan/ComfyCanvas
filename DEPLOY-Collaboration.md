@@ -1,6 +1,6 @@
 # 多人实时协同服务部署指南 (DEPLOY-Collaboration)
 
-本文档详细说明 infinite-canvas 多人实时协同服务（Canvas Collaboration Service）的**架构原理、生产环境部署流程、systemd 守护进程配置、Nginx 反向代理配置及故障排查方法**。
+本文档详细说明 ComfyUI 无限画布（ComfyCanvas）多人实时协同服务（Canvas Collaboration Service）的**架构原理、生产环境部署流程、systemd 守护进程配置、Nginx 反向代理配置及故障排查方法**。
 
 ---
 
@@ -79,7 +79,7 @@ chown -R www-data:www-data /var/www/canvas-collab
 
 ```ini
 [Unit]
-Description=Infinite Canvas Collaboration Service
+Description=ComfyCanvas Collaboration Service
 After=network.target
 
 [Service]

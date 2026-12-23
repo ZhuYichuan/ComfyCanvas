@@ -2,6 +2,8 @@
 
 ## Unreleased
 
++ [调整] 项目品牌名称统一升级为中文「ComfyUI 无限画布」、英文「ComfyCanvas」，同步更新仓库地址为 `ZhuYichuan/ComfyCanvas` 及前端、官网、文档站、Docker 镜像与包名称配置，保留本地存储 Key 与插件 SDK 协议兼容。
+
 + [修复] 修复画布刷新或重新进入后已落盘本地的图片/视频/音频因历史任务认领覆盖失效 `blob:` URL 而无法显示的问题：在 `canvas-task-settlement` 中新增 `doesNodeNeedTaskClaim` 与 `resolveSettledArtifactMedia`，防止 `useTaskStore` 订阅扫表重复覆盖已水化节点，且对已携带 `storageKey` 的任务产物强制重新通过 `resolveImageUrl` / `resolveMediaUrl` 解析当前会话有效的 `blob:` URL。
 
 + [调整] LightCC 云端实例销毁后单向级联删除对应受管渠道：在系统内销毁实例或刷新确认远端已销毁（已消失或状态为 `6`）时，自动移除本地对应的受管渠道并取消该渠道下未终结的本地任务，若为默认渠道则自动回退到其余渠道及模型（删空时补回内置本地渠道）；手动删除本地渠道仍保持仅本地解绑、绝不关停或销毁云端实例。

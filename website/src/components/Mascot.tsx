@@ -48,7 +48,7 @@ export const Mascot: React.FC<MascotProps> = ({ onInteract, lang }) => {
     setScale(true);
     setTimeout(() => setScale(false), 200);
     if (onInteract) {
-      onInteract(lang === 'zh-CN' ? '✨ 无限画布 8188 实时在线！' : '✨ ComfyUI 8188 online & ready!');
+      onInteract(lang === 'zh-CN' ? '✨ ComfyUI 无限画布 8188 实时在线！' : '✨ ComfyCanvas 8188 online & ready!');
     }
   };
 

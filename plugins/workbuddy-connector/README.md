@@ -1,6 +1,6 @@
-# Infinite Canvas - WorkBuddy 连接器
+# ComfyCanvas - WorkBuddy 连接器
 
-本目录为 WorkBuddy 官方连接器（Connector）工程包，用于将 Infinite Canvas 注册并上架至 WorkBuddy 能力市场。
+本目录为 WorkBuddy 官方连接器（Connector）工程包，用于将 ComfyUI 无限画布（ComfyCanvas）注册并上架至 WorkBuddy 能力市场。
 
 ## 文件结构
 
@@ -29,8 +29,8 @@ plugins/workbuddy-connector/
    npx -y @zhuyichuan/canvas-agent mcp
    ```
 
-3. 打开 Infinite Canvas 并执行操作测试：
-   WorkBuddy 用户只需在对话框中输入例如：“帮我打开 Infinite Canvas 画布，并创建一个关于科技趋势的思维导图”，AI 将自动调用 `canvas_open` 唤醒画布并完成节点排版。
+3. 打开 ComfyUI 无限画布（ComfyCanvas）并执行操作测试：
+   WorkBuddy 用户只需在对话框中输入例如：“帮我打开 ComfyUI 无限画布，并创建一个关于科技趋势的思维导图”，AI 将自动调用 `canvas_open` 唤醒画布并完成节点排版。
 
 ## 上架与发布流程
 

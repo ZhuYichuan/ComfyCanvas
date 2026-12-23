@@ -7,6 +7,10 @@ description: Implemented changes that still need manual verification
 
 The current release needs manual verification in these areas:
 
+- 项目更名（中文「ComfyUI 无限画布」/ 英文「ComfyCanvas」）与新仓库地址验证：
+  - 主应用（`web/`）：在中文界面下检查浏览器标签页标题、顶部导航品牌名与首页主标题均为「ComfyUI 无限画布」；切换英文界面后检查均切换为「ComfyCanvas」；右上角「开源地址」点击跳转至 `https://github.com/ZhuYichuan/ComfyCanvas`；检查已有本地画布、素材库、渠道与生成记录在改名后完整保留无丢失；
+  - 独立官网（`website/`）与文档站（`docs/`）：检查官网顶栏/底栏支持中英文品牌名切换（`ComfyUI 无限画布` / `ComfyCanvas`）且克隆命令指向 `ZhuYichuan/ComfyCanvas`；检查文档站标题、索引与部署文档中的仓库/镜像地址已同步。
+
 - LightCC / ComfyUI 生成产物本地持久化验证：
   - 新生成图片/视频/音频后关闭或销毁 LightCC 实例并刷新/重进画布，确认节点仍从本地 IndexedDB 正常渲染且 `storageKey` 已落地（不再被历史任务记录里的旧 `blob:` URL 覆盖而变空白）；
   - 当远端 `/api/view?` 返回非 200 时确认自动回退 `/view?` 重试，且不会将错误 HTML 页面写入本地缓存。

@@ -319,7 +319,7 @@ export const LayoutGrid: React.FC<LayoutGridProps> = ({ t, onToast }) => {
                 <rect x="14" y="14" width="7" height="7" rx="1.5" />
                 <rect x="3" y="14" width="7" height="7" rx="1.5" />
               </svg>
-              <span>无限画布工作台</span>
+              <span>ComfyUI 无限画布工作台</span>
             </span>
 
             <div className="h-4 w-px bg-white/10 mx-1" />

@@ -1,11 +1,11 @@
 ---
 title: WorkBuddy 连接器
-description: 在 WorkBuddy 桌面端中安装并使用 Infinite Canvas 连接器
+description: 在 WorkBuddy 桌面端中安装并使用 ComfyCanvas 连接器
 ---
 
 # WorkBuddy 连接器
 
-Infinite Canvas 提供了专属的 WorkBuddy 官方连接器（Connector），基于 MCP（Model Context Protocol）开放协议与本地 `@zhuyichuan/canvas-agent` 伴生服务协同工作。
+ComfyUI 无限画布（ComfyCanvas）提供了专属的 WorkBuddy 官方连接器（Connector），基于 MCP（Model Context Protocol）开放协议与本地 `@zhuyichuan/canvas-agent` 伴生服务协同工作。
 
 安装后，你可以直接在 WorkBuddy 聊天框中通过自然语言打开画布、检索画板内容、创建结构化节点，并一键编排多模态（文生图、图生视频等）生成流水线。
 
@@ -54,10 +54,10 @@ Infinite Canvas 提供了专属的 WorkBuddy 官方连接器（Connector），�
 
 ### 1. 打开与唤醒画布
 ```text
-打开 Infinite Canvas 画布
+打开 ComfyUI 无限画布
 ```
 ```text
-进入我最近打开的 Infinite Canvas 工程
+进入我最近打开的 ComfyCanvas 工程
 ```
 AI 将自动调用 `canvas_open` 唤醒系统默认浏览器访问 `https://canvas.imihoo.com/canvas`，并自动携带本地配对 Token 完成直连。
 
@@ -91,7 +91,7 @@ AI 将自动调用 `canvas_open` 唤醒系统默认浏览器访问 `https://canv
 
 | 工具名称 | 功能说明 |
 | :--- | :--- |
-| `canvas_open` | 跨平台打开系统浏览器进入 Infinite Canvas 画布（支持 `new` / `recent` / `choose` 模式），并自动完成凭据注入与配对 |
+| `canvas_open` | 跨平台打开系统浏览器进入 ComfyUI 无限画布（ComfyCanvas）（支持 `new` / `recent` / `choose` 模式），并自动完成凭据注入与配对 |
 | `canvas_get_state` | 获取当前画布所有节点、连线关系及视口信息 |
 | `canvas_get_selection` | 获取当前画布中被用户鼠标选中的节点集合 |
 | `canvas_create_text_node` | 创建单个文本内容节点 |

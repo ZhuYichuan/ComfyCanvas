@@ -1,6 +1,6 @@
 # 部署与发布指南
 
-本文档说明 infinite-canvas 项目**部署什么、部署到哪里、如何发布版本、实际的部署流程**，并附带部署结果验证方法。流程基于生产服务器（`root@114.55.54.9`，站点 `canvas.imihoo.com`）上的真实部署习惯整理。
+本文档说明 ComfyUI 无限画布（ComfyCanvas）项目**部署什么、部署到哪里、如何发布版本、实际的部署流程**，并附带部署结果验证方法。流程基于生产服务器（`root@114.55.54.9`，站点 `canvas.imihoo.com`）上的真实部署习惯整理。
 
 ## 1. 部署什么东西
 
@@ -26,7 +26,7 @@
 | 形态 | 入口 | 适用场景 |
 | --- | --- | --- |
 | 本地开发 | `cd web && bun install && bun run dev` → `http://localhost:3000` | 开发调试 |
-| Docker | 仓库根目录 `docker compose up -d`（官方镜像 `916446339/infinite-canvas`），或 `docker-compose.local.yml` 本地构建 | 单机容器部署，详见 `docs/content/docs/overview/docker.zh-CN.mdx` |
+| Docker | 仓库根目录 `docker compose up -d`（官方镜像 `916446339/comfy-canvas`），或 `docker-compose.local.yml` 本地构建 | 单机容器部署，详见 `docs/content/docs/overview/docker.zh-CN.mdx` |
 | 静态 nginx 服务器 | 本文第 4 节 | **当前生产环境（canvas.imihoo.com）** |
 | Vercel / Render | `vercel.json` / `render.yaml` | 一键云部署 |
 
@@ -146,11 +146,11 @@ nginx -t && nginx -s reload
 
 ```bash
 # 0) 发布前检查：必须已按第 3 节完成提交并打好 tag（硬性规则，未打 tag 不得部署）
-cd infinite-canvas
+cd ComfyCanvas
 cat VERSION && git tag -l | tail -3
 
 # 1) 构建
-cd infinite-canvas/web
+cd ComfyCanvas/web
 bun install
 bun run build            # 产物在 web/dist
 
@@ -209,7 +209,7 @@ done
 # 3) 运行期配置
 curl -sk -o /dev/null -w "%{http_code}  config.js\n" https://127.0.0.1/config.js -H "Host: canvas.imihoo.com"
 
-# 4) SPA 路由回退：任意前端路由应返回 index.html（含 <title>无限画布</title>）
+# 4) SPA 路由回退：任意前端路由应返回 index.html（含 <title>ComfyUI 无限画布</title>）
 curl -sk -H "Host: canvas.imihoo.com" https://127.0.0.1/canvas/abc123 | grep -o "<title>[^<]*"
 
 # 5) 内置工作流可下载（/guide 页依赖）

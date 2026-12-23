@@ -753,9 +753,9 @@ export default function GuidePage() {
             }
 
             const readmeContent = [
-                "# Infinite Canvas · ComfyUI 官方全套内置工作流资产包",
+                "# ComfyCanvas · ComfyUI 官方全套内置工作流资产包",
                 "",
-                "本压缩包收录了 Infinite Canvas 官方推荐的全部 9 大能力矩阵工作流：",
+                "本压缩包收录了 ComfyUI 无限画布 (ComfyCanvas) 官方推荐的全部 9 大能力矩阵工作流：",
                 "- ui_workflows/: ComfyUI 可视化工作流（可直接拖拽入本地 ComfyUI Web 界面查看节点连线并调试）",
                 "- api_workflows/: ComfyUI API 格式工作流（用于系统设置内模型渠道绑定与直接调度）",
                 "",
@@ -807,7 +807,7 @@ export default function GuidePage() {
             zipFiles.push({ name: "README_模型与存放目录清单.txt", data: readmeContent });
 
             const zipBlob = await createZip(zipFiles);
-            saveAs(zipBlob, "infinite-canvas-comfyui-workflows.zip");
+            saveAs(zipBlob, "comfycanvas-comfyui-workflows.zip");
             message.success("工作流全套合集打包下载成功！");
         } catch (error) {
             message.error(error instanceof Error ? error.message : "打包下载失败");
@@ -1159,7 +1159,7 @@ export default function GuidePage() {
                                 {isZh ? "调试成功后即可使用" : "Test & Start Creating"}
                             </div>
                             <p className="text-xs leading-5 text-stone-600 dark:text-stone-400">
-                                {isZh ? "将工作流拖入 ComfyUI 页面点击 Queue 生成测试无报错后，回到本项目配置渠道，即可畅享画布生成！" : "Drag workflow into ComfyUI and test queue without errors. Then bind in Infinite Canvas and start generating!"}
+                                {isZh ? "将工作流拖入 ComfyUI 页面点击 Queue 生成测试无报错后，回到本项目配置渠道，即可畅享画布生成！" : "Drag workflow into ComfyUI and test queue without errors. Then bind in ComfyCanvas and start generating!"}
                             </p>
                         </div>
                     </div>

@@ -2,6 +2,7 @@ import type { Language } from '../types';
 
 export const DICTIONARY: Record<Language, Record<string, string>> = {
   'zh-CN': {
+    brand_name: 'ComfyUI 无限画布',
     nav_features: '特性',
     nav_workflows: '工作流生态',
     nav_demo: '布局画布',
@@ -19,7 +20,7 @@ export const DICTIONARY: Record<Language, Record<string, string>> = {
     hero_badge_local: '云端本地随心部署',
     hero_badge_privacy: '自由支持本地与云端算力 · 灵活直连',
 
-    video_caption: '无限画布 · 自由探索',
+    video_caption: 'ComfyUI 无限画布 · 自由探索',
     video_hint: '0:34 · 开启原声',
     video_modal_title: '🎬 演示视频预留位',
     video_modal_desc: '将您的 30 秒演示视频命名为 demo.mp4 并放置于 public/videos/ 目录，即可自动切换为高清实录播放。',
@@ -128,7 +129,7 @@ export const DICTIONARY: Record<Language, Record<string, string>> = {
 
     nav_switch_lang: '切换语言',
     video_play_btn: '播放演示视频',
-    footer_copyright: '© 2026 无限画布 · 开源项目 (MIT 协议)',
+    footer_copyright: '© 2026 ComfyUI 无限画布 (ComfyCanvas) · 开源项目 (MIT 协议)',
 
     faq_eyebrow: '常见问题',
     faq_title: '常见疑问解答',
@@ -138,6 +139,7 @@ export const DICTIONARY: Record<Language, Record<string, string>> = {
     footer_quote_sub: '不过……再刷新确认一次也无妨。',
   },
   'en': {
+    brand_name: 'ComfyCanvas',
     nav_features: 'Features',
     nav_workflows: 'Ecosystem',
     nav_demo: 'Layout Canvas',
@@ -264,7 +266,7 @@ export const DICTIONARY: Record<Language, Record<string, string>> = {
 
     nav_switch_lang: 'Switch Language',
     video_play_btn: 'Play Demo Film',
-    footer_copyright: '© 2026 Infinite Canvas · Open Source (MIT License)',
+    footer_copyright: '© 2026 ComfyCanvas · Open Source (MIT License)',
 
     faq_eyebrow: 'FAQ',
     faq_title: 'Good to know.',

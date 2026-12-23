@@ -22,7 +22,7 @@ export const Footer: React.FC<FooterProps> = ({ t }) => {
         <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-3">
             <img src="/favicon.svg" alt="logo" className="w-5 h-5" />
-            <span className="text-[#111113] font-semibold text-sm">无限画布</span>
+            <span className="text-[#111113] font-semibold text-sm">{t('brand_name')}</span>
             <span className="text-[#86868b]">{t('footer_copyright')}</span>
           </div>
 

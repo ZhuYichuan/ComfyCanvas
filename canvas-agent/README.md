@@ -1,9 +1,9 @@
 # @zhuyichuan/canvas-agent
 
-Infinite Canvas 本地伴生服务与 MCP 连接器。为 **WorkBuddy** 及其他兼容 MCP（Model Context Protocol）协议的 AI 客户端提供与 Infinite Canvas 网页画布的实时协同与操作能力。
+ComfyUI 无限画布（ComfyCanvas）本地伴生服务与 MCP 连接器。为 **WorkBuddy** 及其他兼容 MCP（Model Context Protocol）协议的 AI 客户端提供与 ComfyCanvas 网页画布的实时协同与操作能力。
 
 - 官方线上站点：[https://canvas.imihoo.com](https://canvas.imihoo.com)
-- 源码仓库：[https://github.com/ZhuYichuan/infinite-canvas](https://github.com/ZhuYichuan/infinite-canvas)
+- 源码仓库：[https://github.com/ZhuYichuan/ComfyCanvas](https://github.com/ZhuYichuan/ComfyCanvas)
 
 ---
 
@@ -78,7 +78,7 @@ npx -y @zhuyichuan/canvas-agent --debug
 
 | 工具名称 | 描述 |
 | :--- | :--- |
-| `canvas_open` | 跨平台打开系统浏览器进入 Infinite Canvas 画布（支持 `new` / `recent` / `choose` 模式），并自动完成本地凭据携带与连接 |
+| `canvas_open` | 跨平台打开系统浏览器进入 ComfyUI 无限画布（ComfyCanvas）（支持 `new` / `recent` / `choose` 模式），并自动完成本地凭据携带与连接 |
 | `canvas_get_state` | 读取当前画布完整状态（所有节点列表、连线关系、视口位置） |
 | `canvas_get_selection` | 获取用户当前在画布中选中的节点集合 |
 | `canvas_create_text_node` | 在画布指定位置创建单个文本卡片节点 |
@@ -98,8 +98,8 @@ npx -y @zhuyichuan/canvas-agent --debug
 
 ```bash
 # 1. 克隆主仓库
-git clone https://github.com/ZhuYichuan/infinite-canvas.git
-cd infinite-canvas/canvas-agent
+git clone https://github.com/ZhuYichuan/ComfyCanvas.git
+cd ComfyCanvas/canvas-agent
 
 # 2. 安装依赖并编译
 npm install

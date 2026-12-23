@@ -240,7 +240,7 @@ export default function PricingPage() {
                             </Button>
                             <div className="mt-2 text-center">
                                 <a
-                                    href="https://github.com/ZhuYichuan/infinite-canvas/blob/main/docs/CLOUD_MIRROR_GUIDE.md"
+                                    href="https://github.com/ZhuYichuan/ComfyCanvas/blob/main/docs/CLOUD_MIRROR_GUIDE.md"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="text-xs text-stone-400 hover:text-emerald-600 dark:hover:text-emerald-400 underline transition-colors"
@@ -300,7 +300,7 @@ export default function PricingPage() {
                                     </li>
                                     <li className="flex items-start gap-1.5">
                                         <span className="font-semibold text-indigo-600 dark:text-indigo-400">•</span>
-                                        <span><strong>{isZh ? "增加 Workbuddy 的智能体接入配置" : "Workbuddy desktop Agent integration setup"}</strong>{isZh ? "（端到端配通桌面 Agent 与无限画布协同调度）" : " (End-to-end connection between desktop Agent and Infinite Canvas)"}</span>
+                                        <span><strong>{isZh ? "增加 Workbuddy 的智能体接入配置" : "Workbuddy desktop Agent integration setup"}</strong>{isZh ? "（端到端配通桌面 Agent 与 ComfyUI 无限画布协同调度）" : " (End-to-end connection between desktop Agent and ComfyCanvas)"}</span>
                                     </li>
                                     <li className="flex items-start gap-1.5">
                                         <span className="font-semibold text-indigo-600 dark:text-indigo-400">•</span>
@@ -395,7 +395,7 @@ export default function PricingPage() {
                                     </li>
                                     <li className="flex items-start gap-1.5">
                                         <span className="font-semibold text-purple-600 dark:text-purple-400">•</span>
-                                        <span>{isZh ? "显卡驱动、CUDA、ComfyUI 与无限画布端到端联调" : "GPU drivers, CUDA, ComfyUI and Infinite Canvas end-to-end tuning"}</span>
+                                        <span>{isZh ? "显卡驱动、CUDA、ComfyUI 与 ComfyUI 无限画布端到端联调" : "GPU drivers, CUDA, ComfyUI and ComfyCanvas end-to-end tuning"}</span>
                                     </li>
                                     <li className="flex items-start gap-1.5">
                                         <span className="font-semibold text-purple-600 dark:text-purple-400">•</span>
@@ -529,7 +529,7 @@ export default function PricingPage() {
                             {isZh ? "为什么极速体验包限时 0.00 元？为什么不提供人工支持？" : "Why is the Free Trial ¥0.00? Why is there no human support?"}
                         </h2>
                         <p className="mt-3 text-sm leading-relaxed text-stone-600 dark:text-stone-400">
-                            {isZh ? <>《无限画布》前端代码与文档 100% 保持开源免费。为了让每一位没有高端显卡的创作者都能以零门槛体验 ComfyUI 大模型，<strong>作者已在 LightCC 与 AutoDL 平台部署官方预装镜像，并实行限时 0.00 元免费开放使用</strong>（您只需按需支付云算力平台每小时几毛到 1~2 元的 GPU 机器租金，LightCC 注册还送 3 元体验券可免费体验 1 小时 5090）。同时，由于该方案属于完全免费的社区自助福利、无法覆盖工程师一对一排障的人力时间成本，因此该方案严格仅限文档自查、不提供人工答疑支持；若您需要作者微信优先答疑、Workbuddy 智能体接入与 3 次远程排障请选 ¥119 服务包，需要专家全程代劳请选 ¥299 远程服务。</> : <>Infinite Canvas frontend code and docs are 100% open-source and free. To let creators without expensive GPUs experience ComfyUI, <strong>we deployed official mirrors on LightCC & AutoDL for free access</strong>. Because this is a free community benefit, it cannot cover 1-on-1 human troubleshooting. For author WeChat support & 3 remote sessions, please choose the ¥119 pack; for full hands-free setup, choose the ¥299 VIP service.</>}
+                            {isZh ? <>《ComfyUI 无限画布》前端代码与文档 100% 保持开源免费。为了让每一位没有高端显卡的创作者都能以零门槛体验 ComfyUI 大模型，<strong>作者已在 LightCC 与 AutoDL 平台部署官方预装镜像，并实行限时 0.00 元免费开放使用</strong>（您只需按需支付云算力平台每小时几毛到 1~2 元的 GPU 机器租金，LightCC 注册还送 3 元体验券可免费体验 1 小时 5090）。同时，由于该方案属于完全免费的社区自助福利、无法覆盖工程师一对一排障的人力时间成本，因此该方案严格仅限文档自查、不提供人工答疑支持；若您需要作者微信优先答疑、Workbuddy 智能体接入与 3 次远程排障请选 ¥119 服务包，需要专家全程代劳请选 ¥299 远程服务。</> : <>ComfyCanvas frontend code and docs are 100% open-source and free. To let creators without expensive GPUs experience ComfyUI, <strong>we deployed official mirrors on LightCC & AutoDL for free access</strong>. Because this is a free community benefit, it cannot cover 1-on-1 human troubleshooting. For author WeChat support & 3 remote sessions, please choose the ¥119 pack; for full hands-free setup, choose the ¥299 VIP service.</>}
                         </p>
                     </div>
 
@@ -560,7 +560,7 @@ export default function PricingPage() {
                             </div>
                             <h3 className="mt-3 text-sm font-bold text-stone-900 dark:text-stone-100">{isZh ? "3. 以服务养开源，拒绝牛皮癣广告" : "3. Supporting Open Source via Services, No Ads"}</h3>
                             <p className="mt-2 text-xs leading-relaxed text-stone-500 dark:text-stone-400">
-                                {isZh ? "我们坚持前端界面零弹窗、零广告植入，纯粹为创作者提供极致生产力体验。通过为需要节省时间的同学提供经过严格测试的标准化镜像与专业部署服务，收取的适量费用全部用于支撑算力与项目长久发展。" : "Zero popups, zero intrusive ads. Modest service fees support compute and long-term development of Infinite Canvas."}
+                                {isZh ? "我们坚持前端界面零弹窗、零广告植入，纯粹为创作者提供极致生产力体验。通过为需要节省时间的同学提供经过严格测试的标准化镜像与专业部署服务，收取的适量费用全部用于支撑算力与项目长久发展。" : "Zero popups, zero intrusive ads. Modest service fees support compute and long-term development of ComfyCanvas."}
                             </p>
                         </div>
                     </div>

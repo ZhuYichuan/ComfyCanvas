@@ -1,4 +1,4 @@
-export const REPO_URL = "https://github.com/ZhuYichuan/infinite-canvas";
+export const REPO_URL = "https://github.com/ZhuYichuan/ComfyCanvas";
 
 export const DOCS_URL = import.meta.env.VITE_DOC_URL || "https://docs.canvas.imihoo.com";
 

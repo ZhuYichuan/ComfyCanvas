@@ -1,7 +1,7 @@
 export default {
     "meta": {
-        "title": "Infinite Canvas",
-        "description": "An infinite canvas creation tool"
+        "title": "ComfyCanvas",
+        "description": "An infinite canvas workspace built for ComfyUI"
     },
     "theme": {
         "toggle": "Toggle theme"
@@ -396,9 +396,9 @@ export default {
         "empty": "No video generated yet"
     },
     "canvas": {
-        "defaultTitle": "Infinite Canvas {{count}}",
+        "defaultTitle": "ComfyCanvas {{count}}",
         "library": "Canvas library",
-        "title": "Infinite Canvas",
+        "title": "ComfyCanvas",
         "imported": "Imported {{count}} canvases",
         "importFailed": "Import failed. Select a valid canvas package.",
         "opening": "Opening canvas...",
@@ -478,7 +478,7 @@ export default {
             "deleteDescription": "This will delete {{count}} canvases along with their nodes and connections."
         },
         "export": {
-            "defaultProjectName": "Infinite Canvas",
+            "defaultProjectName": "ComfyCanvas",
             "defaultNodesName": "Canvas elements",
             "item": "Element"
         },
@@ -1231,13 +1231,13 @@ export default {
         "lightTheme": "Switch to light theme",
         "darkTheme": "Switch to dark theme",
         "credit": "Open Source",
-        "creditRepo": "ZhuYichuan/infinite-canvas",
+        "creditRepo": "ZhuYichuan/ComfyCanvas",
         "pricing": "Cloud Mirror Free Trial"
     },
     "home": {
-        "heroTitle": "ComfyUI Infinite Canvas",
+        "heroTitle": "ComfyCanvas",
         "promptError": "Failed to load prompts",
-        "description": "Generate, connect, and reshape <content>images, text, and graphics</content> in <canvas>Infinite Canvas</canvas>, turning one-off generations into a continuous creative process.",
+        "description": "Generate, connect, and reshape <content>images, text, and graphics</content> in <canvas>ComfyCanvas</canvas>, turning one-off generations into a continuous creative process.",
         "start": "Get started",
         "openCanvas": "Open canvas",
         "showcaseTitle": "Keep every great result",
@@ -1258,7 +1258,7 @@ export default {
         },
         "localStorage": {
             "title": "IndexedDB storage usage",
-            "description": "View browser data saved by Infinite Canvas, grouped by object store.",
+            "description": "View browser data saved by ComfyCanvas, grouped by object store.",
             "indexedDbUsage": "IndexedDB usage",
             "siteUsage": "Total site usage",
             "quota": "Available quota",
@@ -1266,7 +1266,7 @@ export default {
             "siteUsageHint": "Includes IndexedDB and other site data",
             "quotaHint": "Allocated dynamically by the browser",
             "quotaProgress": "Site quota usage",
-            "mainDatabase": "Infinite Canvas data",
+            "mainDatabase": "ComfyCanvas data",
             "records": "{{count}} records",
             "refresh": "Refresh usage",
             "readFailed": "Failed to read local storage",
@@ -1922,7 +1922,7 @@ export default {
             "add": "Add",
             "delete": "Delete",
             "edit": "Edit",
-            "diagnostics": "Infinite Canvas Agent diagnostics",
+            "diagnostics": "ComfyCanvas Agent diagnostics",
             "address": "Address: {{endpoint}}",
             "connection": "Connection: {{connection}} · Status: {{status}}",
             "online": "Online",
@@ -2288,7 +2288,7 @@ export default {
                 "desc": "Deploy self-hosted or use public images following the official deployment guide.",
                 "btn": "Try for Free",
                 "features": [
-                    "Full open-source Infinite Canvas frontend features",
+                    "Full open-source ComfyCanvas frontend features",
                     "Direct connection to native ComfyUI (port 8188)",
                     "5 official basic workflow configuration files",
                     "Requires manual environment setup and dependency resolution",
@@ -2411,7 +2411,7 @@ export default {
     },
     "guidePage": {
         "title": "ComfyUI Deployment Guide & Ecosystem Dependencies",
-        "subtitle": "Customized local & cloud ComfyUI runtime guide and core workflow package for infinite-canvas",
+        "subtitle": "Customized local & cloud ComfyUI runtime guide and core workflow package for ComfyCanvas",
         "downloadAll": "Download All Official Workflows (.zip)",
         "downloadSingle": "Download Single Workflow",
         "redetect": "Test Local Connection",
@@ -2432,11 +2432,11 @@ export default {
         },
         "quickstartSection": {
             "step1Title": "1. Launch Parameter Configuration (CORS Required)",
-            "step1Desc": "Infinite Canvas runs in the browser and connects directly to ComfyUI port 8188. You must launch ComfyUI with --enable-cors-header \"*\" parameter, otherwise requests will be blocked by browser CORS policy:",
+            "step1Desc": "ComfyCanvas runs in the browser and connects directly to ComfyUI port 8188. You must launch ComfyUI with --enable-cors-header \"*\" parameter, otherwise requests will be blocked by browser CORS policy:",
             "step2Title": "2. Install Core Plugins",
             "step2Desc": "Navigate to custom_nodes/ inside your ComfyUI directory, run git clone for each repository, and restart ComfyUI.",
             "step3Title": "3. Connect & Verify",
-            "step3Desc": "In Infinite Canvas \"Settings\" -> \"Channels\", ensure the ComfyUI endpoint is set to http://127.0.0.1:8188 and click \"Test Connection\"."
+            "step3Desc": "In ComfyCanvas \"Settings\" -> \"Channels\", ensure the ComfyUI endpoint is set to http://127.0.0.1:8188 and click \"Test Connection\"."
         },
         "modelsSection": {
             "title": "Model Directory Reference",
@@ -2454,7 +2454,7 @@ export default {
         "subtitle": "Discover and share ComfyUI canvas templates, standardized workflows, and LLM/AI knowledge",
         "enterStudio": "Open Workflow Adaptation Studio",
         "studioTitle": "Workflow Adaptation Studio",
-        "studioSubtitle": "Import any native ComfyUI workflow or generated image, auto-detect modality, diagnose topology, reassign slots interactively, and integrate directly into Infinite Canvas",
+        "studioSubtitle": "Import any native ComfyUI workflow or generated image, auto-detect modality, diagnose topology, reassign slots interactively, and integrate directly into ComfyCanvas",
         "backToCommunity": "Back to Community",
         "uploadPrompt": "Drag & drop ComfyUI workflow JSON or generated image (PNG/WebP) here, or click to browse",
         "uploadHelp": "Supports ComfyUI API format, UI graph format with nodes/links, and original images with embedded workflow metadata",

@@ -100,7 +100,7 @@ Actions 里用的是 `secrets.GITHUB_TOKEN`，它**只能推本仓库所属账�
 
    ```yaml
    env:
-     IMAGE_NAME: 916446339/infinite-canvas        # docs 为 916446339/infinite-canvas-docs
+     IMAGE_NAME: 916446339/comfy-canvas        # docs 为 916446339/comfy-canvas-docs
 
    permissions:
      contents: read          # 推 Docker Hub 不再需要 packages: write
@@ -123,7 +123,7 @@ Actions 里用的是 `secrets.GITHUB_TOKEN`，它**只能推本仓库所属账�
 
 ```bash
 # 确认多架构 manifest 已生成
-docker buildx imagetools inspect 916446339/infinite-canvas:v0.19.1
+docker buildx imagetools inspect 916446339/comfy-canvas:v0.19.1
 # 预期包含 linux/amd64 与 linux/arm64
 ```
 

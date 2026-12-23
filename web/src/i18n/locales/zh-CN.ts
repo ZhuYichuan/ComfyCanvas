@@ -478,7 +478,7 @@ export default {
             "deleteDescription": "将删除 {{count}} 个画布，里面的节点和连线也会一起移除。"
         },
         "export": {
-            "defaultProjectName": "无限画布",
+            "defaultProjectName": "ComfyUI 无限画布",
             "defaultNodesName": "画布元素",
             "item": "元素"
         },
@@ -1231,7 +1231,7 @@ export default {
         "lightTheme": "切换到浅色主题",
         "darkTheme": "切换到深色主题",
         "credit": "开源地址",
-        "creditRepo": "ZhuYichuan/infinite-canvas",
+        "creditRepo": "ZhuYichuan/ComfyCanvas",
         "pricing": "限时云端镜像0元体验"
     },
     "home": {
@@ -1258,7 +1258,7 @@ export default {
         },
         "localStorage": {
             "title": "IndexedDB 存储使用情况",
-            "description": "查看 Infinite Canvas 在浏览器中保存的数据量，并按对象仓库统计内容体积。",
+            "description": "查看 ComfyUI 无限画布在浏览器中保存的数据量，并按对象仓库统计内容体积。",
             "indexedDbUsage": "IndexedDB 占用",
             "siteUsage": "站点总占用",
             "quota": "可用配额",
@@ -1266,7 +1266,7 @@ export default {
             "siteUsageHint": "包含 IndexedDB 等站点数据",
             "quotaHint": "由浏览器动态分配",
             "quotaProgress": "站点配额使用率",
-            "mainDatabase": "Infinite Canvas 主数据",
+            "mainDatabase": "ComfyUI 无限画布主数据",
             "records": "{{count}} 条",
             "refresh": "刷新统计",
             "readFailed": "读取本地存储失败",
@@ -1922,7 +1922,7 @@ export default {
             "add": "新增",
             "delete": "删除",
             "edit": "修改",
-            "diagnostics": "Infinite Canvas Agent 诊断",
+            "diagnostics": "ComfyCanvas Agent 诊断",
             "address": "地址：{{endpoint}}",
             "connection": "连接：{{connection}} · 状态：{{status}}",
             "online": "在线",
@@ -2288,7 +2288,7 @@ export default {
                 "desc": "按官方部署指南一键自建或使用公共镜像，快速上手基础工作流。",
                 "btn": "立即免费体验",
                 "features": [
-                    "无限画布前端完整开源功能",
+                    "ComfyUI 无限画布前端完整开源功能",
                     "支持直连原生 ComfyUI (8188 端口)",
                     "官方 5 大基础工作流配置文件",
                     "需自行配置环境与解决模型依赖",
@@ -2411,7 +2411,7 @@ export default {
     },
     "guidePage": {
         "title": "ComfyUI 部署手册与生态依赖",
-        "subtitle": "为 infinite-canvas 深度定制的本地 / 云端 ComfyUI 运行环境指南与核心工作流资产包",
+        "subtitle": "为 ComfyUI 无限画布 (ComfyCanvas) 深度定制的本地 / 云端 ComfyUI 运行环境指南与核心工作流资产包",
         "downloadAll": "一键打包下载全部官方工作流 (.zip)",
         "downloadSingle": "下载单个工作流",
         "redetect": "检测本地连接",
@@ -2432,11 +2432,11 @@ export default {
         },
         "quickstartSection": {
             "step1Title": "1. 启动参数配置（必须允许跨域 CORS）",
-            "step1Desc": "Infinite Canvas 运行在浏览器前端，需要直连本地 ComfyUI 8188 端口。启动 ComfyUI 时必须携带 --enable-cors-header \"*\" 参数，否则浏览器将因安全策略拦截请求：",
+            "step1Desc": "ComfyUI 无限画布运行在浏览器前端，需要直连本地 ComfyUI 8188 端口。启动 ComfyUI 时必须携带 --enable-cors-header \"*\" 参数，否则浏览器将因安全策略拦截请求：",
             "step2Title": "2. 安装 5 大核心依赖插件",
             "step2Desc": "进入 ComfyUI 安装目录下的 custom_nodes/ 文件夹，分别执行 git clone 克隆对应插件仓库，随后重启 ComfyUI。",
             "step3Title": "3. 连接与验证",
-            "step3Desc": "在 Infinite Canvas「设置」-「渠道」中确保 ComfyUI 接口地址为 http://127.0.0.1:8188，点击“测试连接”确认状态正常。"
+            "step3Desc": "在 ComfyUI 无限画布「设置」-「渠道」中确保 ComfyUI 接口地址为 http://127.0.0.1:8188，点击“测试连接”确认状态正常。"
         },
         "modelsSection": {
             "title": "模型目录结构速查",
@@ -2454,7 +2454,7 @@ export default {
         "subtitle": "探索与分享 ComfyUI 画布模板、标准化工作流以及大语言模型与 AI 前沿知识",
         "enterStudio": "进入工作流适配工坊",
         "studioTitle": "工作流适配工坊",
-        "studioSubtitle": "导入任意 ComfyUI 原生工作流或生成图，自动识别模态、诊断拓扑、可视化重映射插槽，并一键接入无限画布",
+        "studioSubtitle": "导入任意 ComfyUI 原生工作流或生成图，自动识别模态、诊断拓扑、可视化重映射插槽，并一键接入 ComfyUI 无限画布",
         "backToCommunity": "返回社区",
         "uploadPrompt": "拖拽 ComfyUI 工作流 JSON 或生成图（PNG/WebP）到此处，或点击浏览上传",
         "uploadHelp": "支持 ComfyUI API 格式、带 nodes/links 的 UI 流程图格式、以及包含工作流元数据的生成原图",

@@ -8,8 +8,8 @@ interface LaunchOfferProps {
 
 const COMMANDS = {
   bun: `# 克隆仓库并进入 web 目录
-git clone git@github.com:ZhuYichuan/infinite-canvas.git
-cd infinite-canvas/web
+git clone git@github.com:ZhuYichuan/ComfyCanvas.git
+cd ComfyCanvas/web
 
 # 安装依赖并启动本地开发 (支持实时 HMR)
 bun install
@@ -18,8 +18,8 @@ bun run dev
 # 访问 http://localhost:3000`,
 
   docker: `# Docker Compose 一键启动
-git clone git@github.com:ZhuYichuan/infinite-canvas.git
-cd infinite-canvas
+git clone git@github.com:ZhuYichuan/ComfyCanvas.git
+cd ComfyCanvas
 
 # 运行前端容器 (端口 3000)
 docker compose up -d`,
@@ -107,7 +107,7 @@ export const LaunchOffer: React.FC<LaunchOfferProps> = ({ t, onToast, lang }) =>
 
         {/* Primary Download/Clone Button */}
         <a
-          href="https://github.com/ZhuYichuan/infinite-canvas"
+          href="https://github.com/ZhuYichuan/ComfyCanvas"
           target="_blank"
           rel="noreferrer"
           className="w-full py-3 rounded-full bg-white text-zinc-950 font-semibold text-xs sm:text-sm hover:bg-zinc-200 transition-colors flex items-center justify-center gap-2 mb-4"

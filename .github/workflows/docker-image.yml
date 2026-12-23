@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 env:
-  IMAGE_NAME: 916446339/infinite-canvas
+  IMAGE_NAME: 916446339/comfy-canvas
 
 jobs:
   meta:

@@ -40,7 +40,7 @@ export function GuideOnboardingModal({
     return (
         <Modal
             open={open}
-            title="欢迎使用 Infinite Canvas · 选择你的算力方式"
+            title="欢迎使用 ComfyUI 无限画布 · 选择你的算力方式"
             onCancel={onClose}
             footer={null}
             width={680}

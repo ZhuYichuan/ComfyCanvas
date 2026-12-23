@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="web/public/logo.svg" width="96" alt="infinite-canvas logo">
+  <img src="web/public/logo.svg" width="96" alt="ComfyCanvas logo">
 </p>
 
-<h1 align="center">无限画布 (infinite-canvas::ComfyUI)</h1>
+<h1 align="center">ComfyUI 无限画布 (ComfyCanvas)</h1>
 
 <p align="center">
-  <a href="https://github.com/ZhuYichuan/infinite-canvas"><img src="https://img.shields.io/github/stars/ZhuYichuan/infinite-canvas?style=flat-square&logo=github" alt="GitHub stars"></a>
+  <a href="https://github.com/ZhuYichuan/ComfyCanvas"><img src="https://img.shields.io/github/stars/ZhuYichuan/ComfyCanvas?style=flat-square&logo=github" alt="GitHub stars"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-f97316?style=flat-square" alt="License"></a>
   <a href="https://vite.dev/"><img src="https://img.shields.io/badge/Vite-7-646cff?style=flat-square&logo=vite&logoColor=white" alt="Vite"></a>
   <a href="https://reactrouter.com/"><img src="https://img.shields.io/badge/React_Router-7-ca4245?style=flat-square&logo=reactrouter&logoColor=white" alt="React Router"></a>
@@ -18,7 +18,7 @@
 
 <blockquote align="center">
   ☕ <b>请作者喝杯咖啡</b> · <sub>创作与打磨不易，若对你的创作有所帮助，欢迎支持持续维护</sub><br><br>
-  <sub><i>本项目由维护者在业余时间独立持续迭代，从 ComfyUI 原生 API 深度适配、工作流动态槽位驱动，到云端预装镜像搭建与文档梳理，背后倾注了大量心血。<br>如果无限画布曾让你的 AI 创作更顺畅、为你节省了环境配置时间，非常感谢你的每一份真诚支持，这是开源路上最温暖的动力！</i></sub><br><br>
+  <sub><i>本项目由维护者在业余时间独立持续迭代，从 ComfyUI 原生 API 深度适配、工作流动态槽位驱动，到云端预装镜像搭建与文档梳理，背后倾注了大量心血。<br>如果 ComfyUI 无限画布（ComfyCanvas）曾让你的 AI 创作更顺畅、为你节省了环境配置时间，非常感谢你的每一份真诚支持，这是开源路上最温暖的动力！</i></sub><br><br>
   <table align="center">
     <tr>
       <td align="center" width="130">
@@ -43,7 +43,7 @@
 - **工作流驱动 UI**：画布节点的参数控件完全由绑定的 ComfyUI 工作流槽位（`_meta.title`）动态决定，未标记的槽位不在 UI 上显示。
 - **内置开箱即用工作流**：内置文生图、图生图、局部重绘、文本/反推、全能参考视频、首尾帧视频等常用工作流，也可随时上传自定义工作流。
 
-无限画布是一款面向 AI 创作的开源可视化工作台：画布编排、AI 生图 / 视频生成、参考图编辑、Agent 智能助手、提示词库与素材管理都集中在同一个界面里，适合连续探索与迭代视觉方案。
+ComfyUI 无限画布（ComfyCanvas）是一款面向 AI 创作的开源可视化工作台：画布编排、AI 生图 / 视频生成、参考图编辑、Agent 智能助手、提示词库与素材管理都集中在同一个界面里，适合连续探索与迭代视觉方案。
 
 ## 核心功能
 
@@ -67,8 +67,8 @@
 ### 本地开发
 
 ```bash
-git clone git@github.com:ZhuYichuan/infinite-canvas.git
-cd infinite-canvas/web
+git clone git@github.com:ZhuYichuan/ComfyCanvas.git
+cd ComfyCanvas/web
 bun install
 bun run dev
 ```
@@ -78,8 +78,8 @@ bun run dev
 ### Docker 运行
 
 ```bash
-git clone git@github.com:ZhuYichuan/infinite-canvas.git
-cd infinite-canvas
+git clone git@github.com:ZhuYichuan/ComfyCanvas.git
+cd ComfyCanvas
 docker compose up -d
 ```
 
@@ -130,7 +130,7 @@ docker compose up -d
 </table>
 
 #### 3. 到画布页面配置 ComfyUI 地址
-1. 打开无限画布（支持直接访问官方线上体验版 [https://canvas.imihoo.com](https://canvas.imihoo.com/) 或本地部署的 `http://localhost:3000`）。
+1. 打开 ComfyUI 无限画布（支持直接访问官方线上体验版 [https://canvas.imihoo.com](https://canvas.imihoo.com/) 或本地部署的 `http://localhost:3000`）。
 2. 点击右上角配置图标打开「配置与用户偏好」，在「渠道设置」中新建或编辑 ComfyUI 渠道。
 3. 填入「渠道名称」（如 `autodl` 或 `lightcc`），将上一步复制的地址粘贴到 **「ComfyUI 接口地址」** 输入框中，点击「测试连接」成功后保存。
 4. 返回画布，在生成图片或视频时选择刚刚配置好的渠道名称，即可直接运行生成！

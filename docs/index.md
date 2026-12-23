@@ -1,4 +1,4 @@
-# Infinite Canvas Documentation Index
+# ComfyCanvas Documentation Index
 
 ## Overview
 

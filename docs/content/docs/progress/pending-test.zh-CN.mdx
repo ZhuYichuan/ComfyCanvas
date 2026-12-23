@@ -5,6 +5,10 @@ description: 当前版本已实现但仍需人工验证的变更项
 
 # 待测试
 
+- 项目更名（中文「ComfyUI 无限画布」/ 英文「ComfyCanvas」）与新仓库地址验证：
+  - 主应用（`web/`）：在中文界面下检查浏览器标签页标题、顶部导航品牌名与首页主标题均为「ComfyUI 无限画布」；切换英文界面后检查均切换为「ComfyCanvas」；右上角「开源地址」点击跳转至 `https://github.com/ZhuYichuan/ComfyCanvas`；检查已有本地画布、素材库、渠道与生成记录在改名后完整保留无丢失；
+  - 独立官网（`website/`）与文档站（`docs/`）：检查官网顶栏/底栏支持中英文品牌名切换（`ComfyUI 无限画布` / `ComfyCanvas`）且克隆命令指向 `ZhuYichuan/ComfyCanvas`；检查文档站标题、索引与部署文档中的仓库/镜像地址已同步。
+
 - 模型 DSL 声明式 `@` 提示词转换模板（`mentionFormat`）与衍生工具工作流（`tool: true`）验证：
   - Qwen-Image-2.1 提示词标签转换：在画布中创建 Qwen 2.1 图片节点，连入 1~2 张参考图片，提示词输入 `融合 @图1 与 @图2`，点击生成并检查发往 ComfyUI 的提示词载荷，验证提示词中的标记已精准转换为 `融合 <image1> 与 <image2>`；
   - Flux.2 Dev 垫图融合提示词转换：在局部编辑/遮罩弹窗中选择 Flux.2 Dev 图生图，连入参考图并使用 `@` 提及，验证提交给 ComfyUI 的提示词同样转换为 `<image1>` 格式；

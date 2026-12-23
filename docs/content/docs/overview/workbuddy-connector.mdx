@@ -1,11 +1,11 @@
 ---
 title: WorkBuddy Connector
-description: Install and use the Infinite Canvas connector in WorkBuddy
+description: Install and use the ComfyCanvas connector in WorkBuddy
 ---
 
 # WorkBuddy Connector
 
-Infinite Canvas provides an official connector for WorkBuddy, built on the MCP (Model Context Protocol) open standard and powered by the companion `@zhuyichuan/canvas-agent` service.
+ComfyCanvas provides an official connector for WorkBuddy, built on the MCP (Model Context Protocol) open standard and powered by the companion `@zhuyichuan/canvas-agent` service.
 
 Once installed, you can use natural language inside WorkBuddy to launch canvases, inspect board state, create content nodes, and orchestrate multimodal generation pipelines (text-to-image, image-to-video, etc.).
 
@@ -52,10 +52,10 @@ Add the `infinite-canvas` service in your WorkBuddy MCP configuration:
 
 ### 1. Launch & Connect Canvas
 ```text
-Open Infinite Canvas
+Open ComfyCanvas
 ```
 ```text
-Open my most recent Infinite Canvas project
+Open my most recent ComfyCanvas project
 ```
 WorkBuddy calls `canvas_open` to open `https://canvas.imihoo.com/canvas` in your default browser with connection credentials injected automatically.
 
@@ -89,7 +89,7 @@ Connect the selected image to a video generation node for a 5-second camera moti
 
 | Tool Name | Description |
 | :--- | :--- |
-| `canvas_open` | Opens Infinite Canvas in the default browser (supports `new`, `recent`, and `choose` modes) and injects credentials |
+| `canvas_open` | Opens ComfyCanvas in the default browser (supports `new`, `recent`, and `choose` modes) and injects credentials |
 | `canvas_get_state` | Retrieves nodes, connections, and viewport bounds from the canvas |
 | `canvas_get_selection` | Gets all currently selected nodes on the board |
 | `canvas_create_text_node` | Adds a single text node to the canvas |

@@ -1,4 +1,4 @@
-# Infinite Canvas · ComfyUI 工作流配置指南 / ComfyUI Workflow Configuration Guide
+# ComfyCanvas · ComfyUI 工作流配置指南 / ComfyUI Workflow Configuration Guide
 
 [中文版](#中文版) | [English Version](#english-version)
 
@@ -9,14 +9,14 @@
 
 ## 1. 项目简介与架构演进
 
-无限画布（Infinite Canvas）是一款面向 AI 创作的开源可视化工作台。本项目采用**纯前端无服务器架构**，所有画板工程、节点、连线、素材资产和配置均保存在浏览器本地（IndexedDB / LocalStorage）。
+ComfyUI 无限画布（ComfyCanvas）是一款面向 AI 创作的开源可视化工作台。本项目采用**纯前端无服务器架构**，所有画板工程、节点、连线、素材资产和配置均保存在浏览器本地（IndexedDB / LocalStorage）。
 
 ### 架构演进说明：直连原生 ComfyUI（端口 8188）
 - **早期架构**：曾依赖 `comfy-api-proxy`（8189 端口中间代理服务）；
 - **当前现状**：**已彻底移除 `comfy-api-proxy`**！系统现已全面改为**浏览器前端直连本地自建原生 ComfyUI（默认 `http://127.0.0.1:8188`）**，接口链路完全收敛为 ComfyUI 官方原生 HTTP REST / WebSocket 端点，无需任何中间代理。
 
 ```
-浏览器前端 (Infinite Canvas Web)
+浏览器前端 (ComfyCanvas Web)
        ↓ HTTP 直连
 原生 ComfyUI (默认 http://127.0.0.1:8188)
 ```
@@ -311,14 +311,14 @@ git clone https://github.com/chflame163/ComfyUI_LayerStyle.git
 
 ## 1. Introduction & Architecture Evolution
 
-Infinite Canvas is an open-source visual workbench for creative AI workflows. It is architected as a **pure client-side static application** where all canvas boards, nodes, connections, asset blobs, and configurations are persisted locally in the browser (IndexedDB / LocalStorage).
+ComfyCanvas is an open-source visual workbench for creative AI workflows. It is architected as a **pure client-side static application** where all canvas boards, nodes, connections, asset blobs, and configurations are persisted locally in the browser (IndexedDB / LocalStorage).
 
 ### Architecture Evolution: Direct Connection to Native ComfyUI (Port 8188)
 - **Legacy Architecture**: Previously relied on `comfy-api-proxy` (port 8189 intermediate proxy service).
-- **Current Architecture**: **`comfy-api-proxy` is completely removed!** Infinite Canvas now **connects directly to your native self-hosted ComfyUI instance (default `http://127.0.0.1:8188`)**. All communication flows straight through standard ComfyUI REST and WebSocket endpoints without any middleware proxy.
+- **Current Architecture**: **`comfy-api-proxy` is completely removed!** ComfyCanvas now **connects directly to your native self-hosted ComfyUI instance (default `http://127.0.0.1:8188`)**. All communication flows straight through standard ComfyUI REST and WebSocket endpoints without any middleware proxy.
 
 ```
-Browser Frontend (Infinite Canvas Web)
+Browser Frontend (ComfyCanvas Web)
        ↓ Direct HTTP
 Native ComfyUI (Default http://127.0.0.1:8188)
 ```
@@ -364,7 +364,7 @@ Restart ComfyUI after cloning so the custom nodes are registered.
 
 ### Step 1: Export Workflow in API Format from ComfyUI
 
-Infinite Canvas requires ComfyUI's **API Format JSON** (which contains node `inputs`, `class_type`, and `_meta` records), rather than the visual graph layout JSON.
+ComfyCanvas requires ComfyUI's **API Format JSON** (which contains node `inputs`, `class_type`, and `_meta` records), rather than the visual graph layout JSON.
 
 1. Open your local ComfyUI web UI (usually `http://127.0.0.1:8188`).
 2. Click the gear icon in the menu to open **Settings**.

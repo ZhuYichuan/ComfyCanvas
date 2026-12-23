@@ -2,7 +2,7 @@
 
 Local ComfyUI workflow runner. Reads an API-format workflow from stdin, resolves `_meta.title` bindings, submits to a `comfy-api-proxy`, polls until done, downloads outputs.
 
-Built for the `infinite-canvas` web app's ComfyUI integration, but usable as a standalone CLI.
+Built for the `ComfyCanvas` web app's ComfyUI integration, but usable as a standalone CLI.
 
 ## Why
 

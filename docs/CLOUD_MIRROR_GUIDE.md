@@ -1,6 +1,6 @@
 # 云端镜像免本地配置指南
 
-为了让没有高性能显卡（如 RTX 4090 / 4080 等）或不想在本地繁琐安装 Python、CUDA、PyTorch 及下载数十 GB 大模型的开发者与创作者能够立即体验无限画布，本项目已在 **LightCC** 和 **AutoDL** 官方镜像市场提供了**开箱即用的一键预装镜像**。
+为了让没有高性能显卡（如 RTX 4090 / 4080 等）或不想在本地繁琐安装 Python、CUDA、PyTorch 及下载数十 GB 大模型的开发者与创作者能够立即体验 ComfyUI 无限画布（ComfyCanvas），本项目已在 **LightCC** 和 **AutoDL** 官方镜像市场提供了**开箱即用的一键预装镜像**。
 
 预装镜像中已经配置好 ComfyUI 运行环境、必备核心插件（`Comfyui-kktools`、`ComfyUI-KJNodes`、`ComfyLiterals`、`ComfyUI-UniversalToolkit`、`ComfyUI_LayerStyle` 等）与常用模型，开机后仅需将访问地址填入画布即可直接使用。
 
@@ -59,7 +59,7 @@
 
 ### 步骤 3：在画布页面配置 ComfyUI 地址
 
-1. 打开无限画布页面（可直接访问在线版 [https://canvas.imihoo.com/](https://canvas.imihoo.com/)，或使用本地开发启动的 `http://localhost:3000`）。
+1. 打开 ComfyUI 无限画布页面（可直接访问在线版 [https://canvas.imihoo.com/](https://canvas.imihoo.com/)，或使用本地开发启动的 `http://localhost:3000`）。
 2. 点击画布右上角设置图标打开 **「配置与用户偏好」** 弹窗。
 3. 在渠道列表中点击新建或编辑 ComfyUI 渠道：
    - **渠道名称**：自定义填写，例如 `autodl` 或 `lightcc`。
