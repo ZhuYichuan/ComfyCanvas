@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { useConfigStore, createModelChannel } from "../use-config-store";
+import { useConfigStore, createModelChannel, encodeChannelModel } from "../use-config-store";
+import { useTaskStore } from "../canvas/use-task-store";
 import {
     assertLightccChannelReady,
     LightccChannelUnavailableError,
@@ -98,19 +99,63 @@ describe("useLightccStore & Managed Channel binding", () => {
         expect(useConfigStore.getState().config.channels.some((c) => c.cloudProvider?.appId === "app-2002")).toBe(true);
     });
 
-    it("marks missing remote instance as destroyed (status 6) on sync", () => {
-        upsertLightccManagedChannel({
-            aId: "app-3003",
-            aApplicationName: null,
-            aStatus: "1",
-            gpuModel: "4090",
-            appLink: "https://node-b.lightcc.cloud",
+    it("removes Managed Channel, falls back default channel/models, and cancels unsettled tasks when remote instance is missing or status 6", () => {
+        const ch = upsertLightccManagedChannel(
+            {
+                aId: "app-3003",
+                aApplicationName: "云端 4090",
+                aStatus: "1",
+                gpuModel: "4090",
+                appLink: "https://node-b.lightcc.cloud",
+            },
+            { setAsDefault: true },
+        );
+
+        useConfigStore.setState((state) => ({
+            ...state,
+            config: {
+                ...state.config,
+                model: encodeChannelModel(ch.id, "Z-Image-Turbo"),
+                imageModel: encodeChannelModel(ch.id, "Z-Image-Turbo"),
+            },
+        }));
+
+        useTaskStore.getState().enqueueTaskRecord({
+            taskId: "task-lightcc-dead",
+            nodeId: "node-dead",
+            channelId: ch.id,
+            channelName: ch.name,
+            hostUrl: "https://node-b.lightcc.cloud",
+            snapshot: { jobId: "task-lightcc-dead", phase: "queued", queuePosition: 1 },
         });
 
-        syncManagedChannelsFromApplications([]);
-        const ch = useConfigStore.getState().config.channels.find((c) => c.cloudProvider?.appId === "app-3003");
-        expect(ch?.cloudProvider?.status).toBe("6");
-        expect(ch?.cloudProvider?.comfyuiReady).toBe(false);
+        const removed = syncManagedChannelsFromApplications([]);
+        expect(removed.map((item) => item.id)).toEqual([ch.id]);
+        expect(useConfigStore.getState().config.channels.some((c) => c.id === ch.id)).toBe(false);
+        expect(useConfigStore.getState().config.channelId).toBe("builtin");
+        expect(useConfigStore.getState().config.baseUrl).toBe("http://127.0.0.1:8188");
+        expect(useConfigStore.getState().config.model?.startsWith("builtin::")).toBe(true);
+        expect(useTaskStore.getState().getTaskSnapshot("task-lightcc-dead")?.phase).toBe("cancelled");
+
+        // status "6" 也应同步移除，且如果删空则自动兜底补回 builtin 渠道
+        const onlyChannel = upsertLightccManagedChannel({
+            aId: "app-only",
+            aApplicationName: "唯一云端卡",
+            aStatus: "1",
+            gpuModel: "5090",
+            appLink: "https://only.lightcc.cloud",
+        });
+        useConfigStore.setState((state) => ({
+            ...state,
+            config: { ...state.config, channels: [onlyChannel], channelId: onlyChannel.id },
+        }));
+
+        const removedStatus6 = syncManagedChannelsFromApplications([
+            { aId: "app-only", aApplicationName: "唯一云端卡", aStatus: "6" },
+        ]);
+        expect(removedStatus6.map((item) => item.id)).toEqual([onlyChannel.id]);
+        expect(useConfigStore.getState().config.channels).toHaveLength(1);
+        expect(useConfigStore.getState().config.channels[0].id).toBe("builtin");
     });
 
     it("fails loudly when submitting to a stopped, starting, or destroyed LightCC Managed Channel", () => {

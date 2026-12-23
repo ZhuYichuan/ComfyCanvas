@@ -459,7 +459,7 @@ export function LightccChannelPanel() {
             onOk: async () => {
                 try {
                     await destroyInstance(app.aId);
-                    message.success("云端实例已销毁");
+                    message.success("云端实例已销毁，对应受管渠道已自动移除");
                 } catch (error) {
                     message.error(error instanceof Error ? error.message : "销毁实例失败");
                 }
@@ -484,7 +484,25 @@ export function LightccChannelPanel() {
                             <Button size="small" type="primary" icon={<Plus className="size-3.5" />} onClick={() => setCreateModalOpen(true)}>
                                 创建实例
                             </Button>
-                            <Button size="small" icon={<RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />} onClick={() => void refreshAll()} loading={loading}>
+                            <Button
+                                size="small"
+                                icon={<RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />}
+                                onClick={() => {
+                                    const beforeManaged = useConfigStore
+                                        .getState()
+                                        .config.channels.filter((c) => c.cloudProvider?.provider === "lightcc");
+                                    void refreshAll()
+                                        .then(() => {
+                                            const afterIds = new Set(useConfigStore.getState().config.channels.map((c) => c.id));
+                                            const removed = beforeManaged.filter((c) => !afterIds.has(c.id));
+                                            if (removed.length > 0) {
+                                                message.info(`已自动移除 ${removed.length} 个已销毁实例对应的渠道`);
+                                            }
+                                        })
+                                        .catch((e) => message.error(e instanceof Error ? e.message : "刷新失败"));
+                                }}
+                                loading={loading}
+                            >
                                 刷新
                             </Button>
                             <Button size="small" type="text" danger onClick={handleClearKey}>

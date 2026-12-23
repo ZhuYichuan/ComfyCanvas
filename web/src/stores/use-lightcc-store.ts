@@ -24,7 +24,16 @@ import {
     type LightccBalance,
     type LightccCreateApplicationParams,
 } from "@/services/api/lightcc";
-import { createModelChannel, useConfigStore, type ManagedCloudProviderMeta, type ModelChannel } from "@/stores/use-config-store";
+import {
+    createBuiltinModelChannel,
+    createModelChannel,
+    decodeChannelModel,
+    encodeChannelModel,
+    useConfigStore,
+    type ManagedCloudProviderMeta,
+    type ModelChannel,
+} from "@/stores/use-config-store";
+import { isUnsettledPhase, useTaskStore } from "@/stores/canvas/use-task-store";
 
 export const LIGHTCC_STORE_KEY = "infinite-canvas:lightcc_store";
 
@@ -178,35 +187,85 @@ export function upsertLightccManagedChannel(
     return targetChannel;
 }
 
+function cancelUnsettledTasksForChannels(removedIds: Set<string>): void {
+    const taskState = useTaskStore.getState();
+    const records = Object.values(taskState.taskRecords || {});
+    for (const rec of records) {
+        if (rec.channelId && removedIds.has(rec.channelId) && isUnsettledPhase(rec.snapshot.phase)) {
+            taskState.setTaskSnapshot(
+                rec.taskId,
+                {
+                    ...rec.snapshot,
+                    phase: "cancelled",
+                    queuePosition: undefined,
+                    error: "关联 LightCC 实例已销毁，任务已自动取消",
+                },
+                rec.nodeId,
+            );
+        }
+    }
+}
+
+function buildFallbackChannelPatch(
+    config: ReturnType<typeof useConfigStore.getState>["config"],
+    remaining: ModelChannel[],
+    removedIds: Set<string>,
+) {
+    const fallback = remaining[0];
+    const fallbackUrl = (fallback.comfyuiProxyUrl || fallback.baseUrl || "").trim().replace(/\/+$/, "");
+    const shouldSwitchDefault = !config.channelId || removedIds.has(config.channelId) || !remaining.some((c) => c.id === config.channelId);
+
+    const remapModel = (value: string | undefined, matcher: (m: ModelChannel["models"][number]) => boolean) => {
+        if (!value) return value;
+        const decoded = decodeChannelModel(value);
+        if (!decoded.channelId || !removedIds.has(decoded.channelId)) return value;
+        const targetModel = fallback.models.find(matcher);
+        return targetModel ? encodeChannelModel(fallback.id, targetModel.name) : "";
+    };
+
+    const t2iMatch = (m: ModelChannel["models"][number]) => m.name === "ComfyUI T2I" || m.capability === "image";
+    const videoMatch = (m: ModelChannel["models"][number]) => m.name === "ComfyUI Video" || m.capability === "video";
+    const textMatch = (m: ModelChannel["models"][number]) => m.name === "ComfyUI LLM" || m.capability === "text";
+
+    return {
+        ...(shouldSwitchDefault
+            ? {
+                  channelId: fallback.id,
+                  baseUrl: fallbackUrl || config.baseUrl,
+              }
+            : {}),
+        model: remapModel(config.model, t2iMatch),
+        imageModel: remapModel(config.imageModel, t2iMatch),
+        videoModel: remapModel(config.videoModel, videoMatch),
+        textModel: remapModel(config.textModel, textMatch),
+    };
+}
+
 /**
- * 将已拉取的最新 LightCC 实例状态批量回写到本地所有已绑定的 Managed Channel，
- * 不覆盖用户自定义工作流，也不自动删除任何渠道。
+ * 将已拉取的最新 LightCC 实例状态批量回写到本地所有已绑定的 Managed Channel：
+ * - 远端已不存在或状态为 "6"（已销毁）时，单向级联移除本地对应受管渠道、回退默认渠道并取消未终结任务；
+ * - 其余实例仅同步最新地址与状态，不覆盖用户自定义工作流。
  */
-export function syncManagedChannelsFromApplications(apps: LightccApplication[]): void {
+export function syncManagedChannelsFromApplications(apps: LightccApplication[]): ModelChannel[] {
     const configState = useConfigStore.getState();
-    const channels = configState.config.channels || [];
+    const { config } = configState;
+    const channels = config.channels || [];
     let changed = false;
     const appMap = new Map(apps.map((app) => [app.aId, app]));
     const now = Date.now();
+    const removedChannels: ModelChannel[] = [];
+    const remaining: ModelChannel[] = [];
 
-    const nextChannels = channels.map((channel) => {
-        if (!isLightccManagedChannel(channel)) return channel;
+    for (const channel of channels) {
+        if (!isLightccManagedChannel(channel)) {
+            remaining.push(channel);
+            continue;
+        }
         const app = appMap.get(channel.cloudProvider.appId);
-        if (!app) {
-            if (channel.cloudProvider.status !== "6") {
-                changed = true;
-                return {
-                    ...channel,
-                    cloudProvider: {
-                        ...channel.cloudProvider,
-                        status: "6",
-                        comfyuiReady: false,
-                        timedStopAt: null,
-                        lastSyncedAt: now,
-                    },
-                };
-            }
-            return channel;
+        if (!app || String(app.aStatus) === "6") {
+            changed = true;
+            removedChannels.push(channel);
+            continue;
         }
 
         const nextUrl = normalizeLightccAppUrl(app.appLink) || channel.comfyuiProxyUrl || channel.baseUrl;
@@ -221,7 +280,7 @@ export function syncManagedChannelsFromApplications(apps: LightccApplication[]):
             nextTimedStop !== channel.cloudProvider.timedStopAt
         ) {
             changed = true;
-            return {
+            remaining.push({
                 ...channel,
                 baseUrl: nextUrl,
                 comfyuiProxyUrl: nextUrl,
@@ -238,17 +297,27 @@ export function syncManagedChannelsFromApplications(apps: LightccApplication[]):
                     comfyuiReady: nextReady,
                     lastSyncedAt: now,
                 },
-            };
+            });
+        } else {
+            remaining.push(channel);
         }
-        return channel;
-    });
+    }
 
     if (changed) {
+        const finalChannels = remaining.length > 0 ? remaining : [createBuiltinModelChannel()];
+        const removedIds = new Set(removedChannels.map((c) => c.id));
+        const fallbackPatch = removedChannels.length > 0 ? buildFallbackChannelPatch(config, finalChannels, removedIds) : {};
         configState.setConfig({
-            ...configState.config,
-            channels: nextChannels,
+            ...config,
+            ...fallbackPatch,
+            channels: finalChannels,
         });
+        if (removedIds.size > 0) {
+            cancelUnsettledTasksForChannels(removedIds);
+        }
     }
+
+    return removedChannels;
 }
 
 type LightccBlockedSubmission = {
