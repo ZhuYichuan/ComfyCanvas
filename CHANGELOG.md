@@ -2,7 +2,11 @@
 
 ## Unreleased
 
+## v0.27.0 - 2026-12-24
+
 + [调整] 项目品牌名称统一升级为中文「ComfyUI 无限画布」、英文「ComfyCanvas」，同步更新仓库地址为 `ZhuYichuan/ComfyCanvas` 及前端、官网、文档站、Docker 镜像与包名称配置，保留本地存储 Key 与插件 SDK 协议兼容。
+
++ [修复] 修复未运行状态的 LightCC 受管渠道在画布后台持续轮询导致控制台 404/CORS 报错刷屏的问题，并在进入画布时自动同步一次 LightCC 实例状态以清理外部已销毁实例。
 
 + [修复] 修复画布刷新或重新进入后已落盘本地的图片/视频/音频因历史任务认领覆盖失效 `blob:` URL 而无法显示的问题：在 `canvas-task-settlement` 中新增 `doesNodeNeedTaskClaim` 与 `resolveSettledArtifactMedia`，防止 `useTaskStore` 订阅扫表重复覆盖已水化节点，且对已携带 `storageKey` 的任务产物强制重新通过 `resolveImageUrl` / `resolveMediaUrl` 解析当前会话有效的 `blob:` URL。
 
